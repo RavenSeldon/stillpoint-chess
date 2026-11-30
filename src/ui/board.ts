@@ -12,6 +12,7 @@ export type BoardOptions = {
   arrow?: { uci: string; color: "green" | "red" } | null;
   path?: string[];
   target?: string;
+  highlights?: string[];
   onMove?: (uci: string) => void;
   onSquare?: (square: string) => void;
 };
@@ -54,6 +55,7 @@ export class BoardView {
       button.className = `square ${light ? "light" : "dark-square"}`;
       if (options.target === square) button.classList.add("target");
       if (options.path?.includes(square)) button.classList.add("path-square");
+      if (options.highlights?.includes(square)) button.classList.add("hint-highlight");
       if (this.selected === square) button.classList.add("selected");
       if (targets.includes(square)) button.classList.add("legal-target");
       if (targets.includes(square) && piece) button.classList.add("capture-target");

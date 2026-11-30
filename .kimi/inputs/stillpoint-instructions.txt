@@ -1,0 +1,526 @@
+# STILLPOINT — THE LIVING PRACTICE
+
+## Comprehensive Learning Engine, Blunder Bank and User Experience Evolution
+
+**Project:** Stillpoint · A Chess Practice
+
+**Repository:** https://github.com/RavenSeldon/stillpoint-chess
+
+**Deployment:** https://ravenseldon.github.io/stillpoint-chess/
+
+**Governing principles:** #TRUTH #HONESTY #VIRYA #道 #愛 #PLAY #如實
+
+## 1. Mandate
+
+Evolve Stillpoint into an exceptionally thoughtful, responsive, comprehensive, local-first chess learning application capable of supporting a learner from absolute beginner through advanced independent study.
+
+Do not simply add features. Improve the application's ability to produce durable, transferable chess understanding.
+
+The application should increasingly understand what its learner has demonstrated, what remains uncertain, which weaknesses deserve attention, and which exercise is most likely to produce meaningful improvement.
+
+Build a chess teacher, not merely a chess engine with a collection of puzzles attached.
+
+The governing learning loop is:
+
+**Play → Observe → Diagnose → Understand → Repair → Transfer → Retain → Apply.**
+
+Every significant addition must improve at least one part of this loop.
+
+## 2. Non-negotiable preservation requirements
+
+Treat the existing repository and its working behaviour as canonical.
+
+Read README.md, ORIGINAL_BUILD_PROMPT.md, REFINED_BUILD_PROMPT.md, VERIFICATION.md, the current implementation and all relevant tests before making architectural decisions.
+
+Preserve:
+
+- The Stillpoint identity, calm aesthetic and deliberate practice philosophy.
+- All four existing themes.
+- Legal chess powered by chess.js.
+- Locally bundled Stockfish and its worker-based execution.
+- Tap, drag, keyboard, SAN and UCI move input.
+- Existing practice, opening, visualization, endgame, classical-game and Blunder Bank modes.
+- Board orientation, blindfold options, promotion, clocks, takebacks, draw handling and PGN functionality.
+- Today and Learning Path.
+- Local-first privacy, offline capabilities and GitHub Pages compatibility.
+- Existing language support, reduced-motion preferences, larger text and accessible keyboard operation.
+- Existing user data, progress, settings and backup interoperability.
+- Honest statements concerning engine uncertainty, learning evidence and difficulty.
+
+Do not introduce mandatory accounts, payments, cloud inference, runtime CDNs, telemetry, advertising, engagement manipulation or dependencies on remote APIs.
+
+Do not replace the application wholesale.
+
+Where existing features already satisfy the new requirements, preserve and extend them rather than implementing competing systems.
+
+## 3. Phase 0 — Establish the baseline and repair learning integrity
+
+Before adding major functionality, establish a reproducible baseline.
+
+Run existing build, unit, static-hosting and browser tests. Exercise representative workflows at desktop and mobile dimensions, on Chromium and WebKit.
+
+Record actual measurements rather than relying exclusively on historical verification reports.
+
+Inspect discrepancies between documentation, current implementation and deployed behaviour.
+
+### 3.1 Fix evidence inflation
+
+Audit all learning event producers.
+
+A learning attempt must have a stable identity and a clearly defined beginning and end.
+
+Represent outcomes explicitly:
+
+- Independent first-attempt success.
+- Success after an incorrect attempt.
+- Success with assistance.
+- Solution revealed.
+- Verified unsuccessful attempt.
+- Skipped or abandoned exercise.
+- Engine-unverified response.
+- Invalid move or input error.
+
+Do not collapse these into a single success/failure boolean.
+
+Invalid input, engine failures and unverified legal moves must not automatically count as failures of chess understanding.
+
+A corrected response is useful learning evidence, but is not equivalent to first-attempt independent success.
+
+Prevent repeated submissions, repeated clicks, revisiting completed exercises, accidental reloads and asynchronous callbacks from producing duplicate mastery credit.
+
+Lock or explicitly transition completed exercises.
+
+Hints and answer exposure must remain part of the attempt's history even if the learner navigates away and returns.
+
+### 3.2 Correct transfer measurement
+
+Repair the current transfer selection mechanism, which excludes the current FEN without establishing that another position is genuinely unseen.
+
+Maintain a persistent exposure history keyed by stable position and exercise identifiers.
+
+Record exposure through lessons, puzzles, practice games, answer reveals and previous transfer attempts where observable.
+
+Distinguish:
+
+- Exact-position recall.
+- Familiar-position practice.
+- Cued transfer to a new position.
+- Uncued transfer to a new position.
+- Application during independent gameplay.
+
+A different FEN is not sufficient evidence of novelty.
+
+Normalize position identities conservatively, retaining legally meaningful state including side to move, castling and en passant information.
+
+Where historical exposure is unknown, label novelty as unestablished rather than guaranteed.
+
+Never count a previously exposed position as new merely because it has been assigned a different exercise ID.
+
+### 3.3 Correct scheduling
+
+Prevent consecutive same-session successes from advancing an item through multiple long-term retention intervals.
+
+A failed due review must shorten the interval or enter a relearning state.
+
+Assisted success and revealed answers must schedule appropriate independent reassessment.
+
+Maintain separate records for acquisition, same-session correction and delayed review.
+
+### 3.4 Strengthen engine grading
+
+Audit the actual UCI search limits, completion flags, cancellation semantics and score normalization used throughout the app.
+
+Require sufficient comparable engine evidence before issuing confident classifications or accepting non-stored answers as equivalent.
+
+Include the alternate continuation's achieved depth and completion status in verification.
+
+Treat interrupted, stale or inadequately searched positions as uncertain.
+
+Preserve typed mate scores and distinguish mate, draw and centipawn evaluations.
+
+Engine equivalence may establish that a move is playable or similarly strong. It does not necessarily establish that the intended learning concept was demonstrated.
+
+For objective-based exercises, validate the actual objective independently.
+
+Add adversarial tests for these cases before proceeding.
+
+## 4. Phase 1 — Build the Living Learner engine
+
+Extend src/core/learning rather than placing additional pedagogical logic inside the main UI controller.
+
+Retain the seven existing high-level learning domains for continuity, but implement a versioned competency graph underneath them.
+
+Each competency should define:
+
+- Stable ID.
+- Display name and description.
+- Parent domain.
+- Prerequisites.
+- Difficulty range.
+- Relevant exercise types.
+- Observable success criteria.
+- Suitable reinforcement activities.
+- Evidence requirements for advancement.
+
+Initial competency families should cover:
+
+### Board literacy
+
+Piece movement, legal moves, coordinates, captures, checks, escapes, special moves, checkmate, stalemate, draws and notation.
+
+### Tactical vision
+
+Loose pieces, hanging material, forks, pins, skewers, discovered attacks, double attacks, deflection, removal of defenders, overload, back-rank weaknesses and mating patterns.
+
+### Calculation
+
+Candidate generation, forcing moves, opponent threats, adversarial replies, visualization, multi-move calculation and evaluation of resulting positions.
+
+### Positional understanding
+
+Material, development, central control, piece activity, king safety, pawn structure, weak squares, open files, outposts, exchanges and prophylaxis.
+
+### Opening understanding
+
+Principles, move-order awareness, repertoire recall, deviation handling and transition into middlegame plans.
+
+### Endgame technique
+
+Basic mates, opposition, key squares, pawn races, promotion, elementary rook endings and practical conversion.
+
+### Game craft and study
+
+Threat awareness, decision quality, defence, conversion, time management and meaningful interpretation of classical games.
+
+Implement competencies incrementally. Do not create empty placeholder skills that imply existing instructional coverage.
+
+### 4.1 Evidence model
+
+For each exercise or gameplay observation, retain sufficient structured evidence to distinguish what occurred.
+
+Include where applicable:
+
+- Event and session identity.
+- Exercise, position and source game identifiers.
+- Competency identifiers.
+- Difficulty and task context.
+- Timestamp.
+- First-attempt outcome.
+- Subsequent attempts.
+- Hint level.
+- Answer exposure.
+- Response time.
+- Voluntary confidence judgment.
+- Engine verification status.
+- Review interval.
+- Novelty and transfer type.
+- Relevant game phase and opponent tier.
+
+Use optional fields where evidence is unavailable.
+
+Never fabricate missing historical information.
+
+Response time is contextual evidence, not a universal proxy for skill. Do not penalize thoughtful play or learners using accessibility accommodations.
+
+### 4.2 Competency states
+
+Support a progression such as:
+
+Unexplored → Introduced → Recognized → Independent → Retained → Transferred → Integrated.
+
+Use explicit and configurable evidence requirements.
+
+Independent performance requires first-attempt success without relevant assistance.
+
+Retained performance requires delayed independent evidence.
+
+Transfer requires application to a position not previously exposed to the learner, subject to the limits of observable history.
+
+Integrated performance requires evidence from actual independent gameplay opportunities.
+
+A player cannot become proficient merely by repeatedly submitting a known answer.
+
+Implement regression or uncertainty when retention weakens. Preserve previous accomplishments in the history without treating them as permanent evidence of current ability.
+
+Represent confidence separately from proficiency.
+
+Confidence should reflect sample diversity, independence, evidence quality, difficulty coverage and recency, not just the number of attempts.
+
+### 4.3 Adaptive decision engine
+
+Replace simplistic lowest-score-first recommendations with a transparent, bounded prioritization mechanism.
+
+For each feasible learning activity, consider:
+
+- Verified weakness.
+- Strength of evidence.
+- Review urgency.
+- Estimated relevance to actual games.
+- Prerequisite readiness.
+- Difficulty suitability.
+- Novelty.
+- Recent exercise repetition.
+- Expected learning benefit.
+- Estimated time and cognitive demand.
+- Learner's selected goals.
+
+Use a deterministic, interpretable heuristic initially. More sophisticated models must demonstrate additional value before adoption.
+
+Avoid treating speculative expected-learning-benefit scores as empirically established predictions.
+
+Maintain exploration: occasionally gather evidence in poorly understood competencies rather than endlessly training familiar weaknesses.
+
+Allow users to inspect why a task was recommended.
+
+Examples:
+
+“Three recent games included missed threats to your pieces. Today's defensive exercises focus on recognizing these threats before choosing a move.”
+
+“You independently recalled this ending last week. A delayed review is now due.”
+
+“We have too little evidence about your pawn endings to recommend a difficulty confidently.”
+
+### 4.4 Difficulty adaptation
+
+Adjust exercises based on demonstrated competence, not a fabricated Elo estimate.
+
+Consider number of candidate moves, tactical depth, distracting alternatives, board complexity, whether the exercise is cued, and assistance provided.
+
+After repeated difficulty, offer simpler prerequisite exercises or worked examples.
+
+After reliable independent success, increase complexity gradually and assess transfer.
+
+Avoid oscillatory difficulty changes based on isolated results.
+
+## 5. Phase 2 — Rebuild the Blunder Bank into a learning laboratory
+
+The Blunder Bank should become the application's primary personalized learning mechanism.
+
+### 5.1 Capture teachable decisions
+
+Extend the current position-based capture system.
+
+Capture appropriately verified:
+
+- Severe blunders.
+- Repeated moderate mistakes.
+- Missed tactical opportunities.
+- Missed defensive resources.
+- Failed conversion opportunities.
+- Significant endgame errors.
+
+Do not capture every deviation from Stockfish's preferred move.
+
+Select mistakes based on consequence, instructional value, recurrence, evidence quality and relevance to the learner.
+
+Avoid producing an overwhelming backlog.
+
+Preserve the source decision:
+
+- Game ID and move number.
+- Original position and relevant preceding moves.
+- Actual move.
+- Verified candidate alternatives.
+- Opponent's relevant reply.
+- Evaluation evidence and search limits.
+- Game phase.
+- Verified motif, where identifiable.
+- Capture timestamp.
+- Occurrence history.
+- Review state and provenance.
+
+Deduplicate equivalent decision positions without discarding distinct occurrences.
+
+The present fixed-size truncation must not silently remove valuable historical evidence. Introduce explicit archival or compaction behaviour.
+
+### 5.2 Separate diagnosis from speculation
+
+Expand tactical recognition incrementally.
+
+Distinguish three levels:
+
+1. Observable geometric relationships.
+2. Legally verified tactical consequences.
+3. Engine-supported continuation quality.
+
+A knight attacking two pieces is a geometric fork. It is not automatically a winning fork.
+
+Pins, skewers, sacrifices and strategic concepts require appropriate evidence and counterexample tests.
+
+Use legal move generation, opponent replies and bounded engine verification as necessary.
+
+Unknown or ambiguous patterns must remain unknown.
+
+Do not claim knowledge of the learner's private cognitive process.
+
+Optionally allow the learner to identify their own reason for a mistake:
+
+- I did not see the threat.
+- I miscalculated the reply.
+- I overlooked a piece.
+- I misunderstood the position.
+- I moved too quickly.
+- I am unsure.
+
+Store these as self-reports, not objective diagnoses.
+
+### 5.3 Create a guided repair session
+
+Build an explicit review session state machine:
+
+**Observe → Diagnose → Attempt → Consequence → Understand → Retry → Transfer → Schedule.**
+
+Allow streamlined sessions for experienced learners.
+
+Initially display the original position without revealing the best move or a leading motif label.
+
+Let the learner identify what is threatened, what is loose, or which candidates deserve attention where the task supports such an objective.
+
+Ask them to make a move.
+
+If the move is correct, explain its concrete consequences.
+
+If incorrect, provide graduated feedback.
+
+Allow the learner to play the original mistaken continuation and observe a verified refutation.
+
+Support comparison between candidate moves without contaminating the evidence from the initial attempt.
+
+Return to the exact original position when appropriate.
+
+### 5.4 Graduated assistance
+
+Implement a hint ladder:
+
+1. General thinking prompt.
+2. Relevant concept or question.
+3. Highlight a relevant region or relationship.
+4. Identify the relevant piece or candidate.
+5. Reveal the move and demonstrate the continuation.
+
+Hints must be task-appropriate and evidence-backed.
+
+Hint exposure must be tracked.
+
+Reveal is instruction, not successful independent recall.
+
+Make explanations accessible to absolute beginners without removing technical details useful to advanced players.
+
+### 5.5 Multiple correct answers and continuation trees
+
+Support more than one correct move.
+
+Accept legal, verified alternatives that satisfy the exercise's objective.
+
+Some lessons should require the player to demonstrate a continuation across several plies, responding to competent opposition.
+
+Do not mark a combination mastered simply because the first move was guessed.
+
+For tactical objective questions, require objective satisfaction.
+
+For open-ended best-move questions, use appropriately bounded evaluation equivalence and acknowledge multiple defensible choices.
+
+Handle unresolved alternative answers as unverified rather than wrong.
+
+### 5.6 Pattern families and transfer
+
+Cluster verified mistakes by common competencies.
+
+A recurring issue with overloaded defenders should trigger targeted exercises even when the original positions look different.
+
+Create transfer exercises using, in order of suitability:
+
+- Verified original instructional positions.
+- Suitable locally available, previously unexposed positions.
+- Carefully selected external puzzle datasets with compatible provenance and licensing.
+- Generated variants only when legality, objective satisfaction and instructional quality can be verified.
+
+Do not generate arbitrary FEN transformations without validation.
+
+Separate same-pattern cued exercises from mixed, unlabelled transfer tests.
+
+Include contrast exercises where a familiar-looking tactic does not work.
+
+The learner should learn both when to apply a pattern and when not to apply it.
+
+When no genuinely novel exercise exists, say so and offer familiar practice instead.
+
+### 5.7 Bank organization
+
+Introduce focused views:
+
+- Due now.
+- New mistakes.
+- Relearning.
+- Needs transfer.
+- Retained.
+- All positions.
+- Archived.
+
+Support filtering by verified motif, competency, game phase and source game.
+
+Display recurring patterns and useful insights without creating a punitive mistake scoreboard.
+
+Provide a one-click recommended review session.
+
+Allow individual exercises to be archived, deleted, deferred or freely explored.
+
+Manual practice outside a scheduled session must not inflate mastery.
+
+## 6. Phase 3 — Unified memory and retention scheduling
+
+Create a shared scheduling foundation for openings, Blunder Bank items, tactical exercises and other suitable competencies.
+
+Do not force identical scheduling semantics onto fundamentally different exercise types.
+
+Begin with an interpretable spaced-review algorithm.
+
+An acceptable provisional schedule for independently successful reviews is approximately one, three, seven, fourteen and thirty days, with appropriate relearning behaviour and longer intervals where justified.
+
+These are initial engineering defaults, not scientifically optimal intervals for every learner.
+
+Distinguish:
+
+- New acquisition.
+- Same-session reinforcement.
+- Scheduled delayed recall.
+- Lapses.
+- Relearning.
+- Long-term retention.
+- Transfer reassessment.
+
+Use longer intervals only following meaningful independent evidence.
+
+Support per-item difficulty and review history.
+
+Avoid queue starvation and excessive review accumulation.
+
+Provide a manageable daily review budget and transparent overdue counts.
+
+Do not penalize missed days or introduce streak-loss mechanics.
+
+Consider more advanced scheduling approaches only after proving that their complexity offers meaningful improvement.
+
+## 7. Phase 4 — A complete beginner-to-advanced curriculum
+
+Expand the current collection into a coherent, progressively structured curriculum.
+
+Suggested progression:
+
+### Stage I — Awakening
+
+Teach board orientation, piece movement, captures, legal moves, check, checkmate, stalemate, notation and basic game completion.
+
+Create interactive micro-lessons rather than a long mandatory tutorial.
+
+### Stage II — Sight
+
+Teach loose pieces, threats, simple tactics, basic mating patterns, material awareness and board vision.
+
+Include defensive exercises and positions without winning tactics.
+
+### Stage III — Calculation
+
+Teach candidate moves, checks and captures, opponent responses, two-to-four-move combinations, visualization and elementary endgames.
+
+Include opening principles and a simple

@@ -2,7 +2,7 @@
 
 Stillpoint is a private, local-first chess training web app for desktop and mobile browsers. It combines legal chess, a real local Stockfish opponent and coach, opening recall, visualization exercises, objective-based endgame practice, a Blunder Bank, classical game study, and exportable progress.
 
-**Current status: verified Chromium training release.** It is not a claim that every advanced item in `REFINED_BUILD_PROMPT.md` is complete. See [Scope and limitations](#scope-and-limitations).
+**Current status: verified local-first learning release on Chromium and WebKit.** The current phase strengthens learning evidence, competency progression, and Blunder Bank repair without claiming that every advanced item in `REFINED_BUILD_PROMPT.md` is complete. See [Scope and limitations](#scope-and-limitations).
 
 ## Run locally
 
@@ -27,18 +27,19 @@ The deployable static site is generated in `dist/`. Do not open it through `file
 - **Play:** tap, drag, SAN, or UCI input; White, Black, or random side; custom FEN/PGN; untimed and timed practice; takeback in untimed games; draw claims; resignation; board flip; blindfold visibility levels; PGN export; ten-minute recovery of the latest practice position and settings after leaving or reloading.
 - **Optional beginner teaching:** a dismissible first-game guide, plain-language notation readings, concrete explanations for both sides’ latest moves, and honest descriptions of engine preferences. One persistent guidance switch controls onboarding and extended lessons without removing core controls, answers, reviews, or progress.
 - **Today:** a calm home view with one primary next step, an explainable recommendation from existing learning history, weekly activity and review counts, free practice, and direct resumption of an unfinished board. Recent practice recovery still opens the board directly.
-- **Learning Path:** four actionable recommendations, seven practice-readiness signals, relative strengths and growth edges, recent trends, evidence labels, and an activity trail. Every recommendation opens a real local exercise.
+- **Learning Path:** four actionable recommendations, seven practice-readiness signals, relative strengths and growth edges, recent trends, evidence labels, and an activity trail. Ten playable competencies distinguish independent, delayed, and observed-new transfer evidence, show confidence separately, and can regress after delayed-recall failure. Every recommendation opens a real local exercise.
 - **Four complete themes:** Indigo Focus, Lavender Paper, Forest Quiet, and Ember Study, each with coordinated navigation, panels, controls, and board colors. Legacy light/dark preferences migrate automatically.
 - **Language and reading access:** English by default, with complete Simplified Chinese, French, and Dutch localization across navigation, settings, course content, dynamic feedback, dialogs, and accessibility labels; persistent larger-text and reduced-motion options; a keyboard skip link; decorative navigation icons hidden from assistive technology. Chess notation, player names, and the Stillpoint name remain unchanged.
 - **Modern visual system:** locally bundled scalable Cburnett SVG pieces, clear selection/capture states, last-move highlights, short moved-piece glides, gentle view/theme transitions, tactile controls, reduced-motion support, and responsive navigation that centers the active mobile tab.
-- **Real local engine:** Stockfish 19 Lite, single-threaded JS/WASM, running in a Web Worker. Six bounded difficulty tiers are descriptive presets, not calibrated Elo ratings.
-- **Coach and review:** pre-/post-move Stockfish comparison, mover-perspective normalization, typed mate scores, estimated win-probability loss, move classifications, preferred-move arrows, an evaluation trace for reviewed moves, and practice from the largest turning points.
+- **Real local engine:** Stockfish 19 Lite, single-threaded JS/WASM, running in a Web Worker. Six bounded difficulty tiers are descriptive presets, not calibrated Elo ratings. MultiPV analysis keeps up to three candidate lines separate, with their own achieved depth, nodes, typed scores, and legal PVs.
+- **Coach and review:** pre-/post-move Stockfish comparison, mover-perspective normalization, typed mate scores, estimated win-probability loss, move classifications, an evaluation trace, and practice from important decisions. The decision explorer offers candidate tabs, clickable SAN continuations, and previous/next board stepping before returning safely to the game. Comparable grading requires completed searches, achieved depth, nodes, and matching engine identity; shallow evidence is excluded from measured accuracy and blunder totals.
+- **Match memory:** up to 100 self-contained reviewed games persist locally with their PGN, side, result, engine provenance, reviewed-move coverage, and alternative lines. Complete and partial reviews reopen without rerunning Stockfish; captured blunder occurrences retain game provenance.
 - **Opening Dojo:** six legal starter lines with an authored purpose for every main-line ply, selected alternatives, walkthroughs, recall drills, and persistent spaced repetition.
-- **Visualization:** coordinate sprint, square-color trainer, exact knight shortest-path solver, blindfold play, and eight opening-sequence mental-replay exercises.
+- **Visualization:** coordinate sprint, square-color trainer, exact knight shortest-path solver, blindfold play, and eight opening-sequence mental-replay exercises. Active hint and position-reveal context survives navigation and reload.
 - **Endgames:** five legal positions with concrete practice objectives. They are not represented as tablebase-certified adjudicators.
-- **Blunder Bank:** three starter mate-in-one examples plus deduplicated positions captured from completed coach analysis.
+- **Blunder Bank:** three starter mate-in-one examples plus deduplicated positions captured from completed coach analysis. Five-level hints, persistent attempt context, corrected/assisted/unsuccessful outcomes, relearning, archive/restore, three-day deferral, and novelty-aware transfer practice preserve the original response instead of rewriting it as mastery.
 - **Classical Masters:** five complete, legally replayable historical scores with original notes and Guess the Move.
-- **Data ownership:** IndexedDB persistence, timestamped learning history, versioned JSON backup, deduplicated merge/validated overwrite import, PGN export, and two-step data reset that also removes practice recovery. Temporary recovery snapshots use local storage, expire after ten minutes, and are not included in backups.
+- **Data ownership:** IndexedDB persistence, timestamped learning history, position-exposure records, active attempts, reviewed-match memories, versioned JSON backup, deduplicated merge/validated overwrite import, PGN export, and two-step data reset that also removes practice recovery. Legacy version-1 backups remain importable and default to an empty memory list. Temporary recovery snapshots use local storage, expire after ten minutes, and are not included in backups.
 - **PWA:** manifest, icons, standalone display, Chromium install prompt support, versioned service-worker cache, and locally bundled runtime assets. Data & Privacy shows secure-context, manifest-link, offline-readiness, and install-prompt diagnostics; browser-specific guidance distinguishes accepted prompts, confirmed installation, and shortcut-only outcomes.
 
 ## Offline and mobile installation
@@ -72,8 +73,8 @@ Vite uses `base: './'`, and runtime engine, manifest, icon, and service-worker r
 ```sh
 npm run test:unit    # production build plus chess, explanations, content, preferences, learning, recovery, evaluation, SRS, and backup tests
 npm run test:static  # requires Python 3; checks subpath asset and manifest delivery
-npx playwright install chromium
-npm run test:e2e     # Chromium play, beginner teaching, language/access preferences, recovery, adaptive path, themes, mobile, and offline reload
+npx playwright install chromium webkit
+npm run test:e2e     # Chromium and WebKit: play, learning integrity, localization, accessibility, recovery, themes, mobile, and offline reload
 ```
 
 Or run the complete sequence:
@@ -86,17 +87,18 @@ Browser tests exercise the production build, not only the development server. Se
 
 ## Scope and limitations
 
-- Learning Path scores are explainable practice-readiness heuristics based on local outcomes, recency, and a neutral prior. They are not Elo estimates, diagnoses, or predictions; sparse histories remain explicitly low-confidence.
-- Generated move lessons describe legal, observable facts; authored lessons supply strategic purposes. Stockfish preferences remain search evidence, not reconstructed human intent or a complete strategic explanation.
+- Learning Path scores are explainable practice-readiness heuristics based on local outcomes, recency, and a neutral prior. Competency states are local evidence summaries, not Elo estimates, diagnoses, predictions, or proof of durable learning beyond the recorded observations; sparse histories remain explicitly low-confidence.
+- “Observed-new” means no matching position exists in the observed local exposure history. Imported or older histories with incomplete exposure coverage are explicitly unestablished, not treated as proof of novelty.
+- Generated move lessons describe legal, observable facts; authored lessons supply strategic purposes. Stockfish preferences remain bounded search evidence, not reconstructed human intent or a complete strategic explanation. A stored PV is one engine continuation, not a forced prediction or proof of optimal strategy; terminal or shallow positions may yield fewer than three usable alternatives.
 - Simplified Chinese, French, and Dutch localization is bundled locally and covers the complete interface and training content. It does not require a runtime translation service; chess notation and historical player names intentionally stay unchanged.
 - The Opening Dojo is a starter repertoire, not an exhaustive opening tree.
 - “Visualize the Sequence” currently trains legal opening recall; its positions are not advertised as uniquely verified tactical puzzles.
-- Endgame drills use actual outcomes and stated practice goals, not theoretical WDL labels or tablebase adjudication.
-- Review analyzes the learner’s moves when Coach is enabled; it is not a separate full-game analysis of every engine reply.
+- Endgame drills use actual outcomes and stated practice goals, not theoretical WDL labels or tablebase adjudication. Drill completion does not claim gameplay integration.
+- Review analyzes the learner’s moves when Coach is enabled or during post-game review; it is not a separate full-game analysis of every engine reply.
 - Accuracy is labelled as an estimate per move or a simple mean of those estimates, not as Lichess game accuracy.
 - The custom board is retained for its keyboard, tap, drag, textual, and blindfold support; Chessground is not embedded.
 - Browser storage can be evicted. Export important backups before clearing site data, uninstalling, or changing devices.
-- Only Chromium desktop/mobile-viewport behavior is covered by the current browser suite. WebKit, physical iOS devices, and actual GitHub Pages hosting remain unverified here.
+- Automated browser coverage includes Chromium and WebKit, plus desktop and 390 × 844 mobile viewports. Physical phones, installed-app standalone sessions, low-memory devices, screen-reader certification, and actual GitHub Pages hosting remain unverified here.
 
 ## Architecture
 

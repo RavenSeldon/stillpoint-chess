@@ -1,9 +1,11 @@
 import { contentFr } from "../../data/locales/fr.js";
+import { livingFr, livingPatternsFr } from "./living.js";
 import type { LocaleDictionary } from "../localization.js";
 
 export const french: LocaleDictionary = {
   exact: {
     ...contentFr,
+    ...livingFr,
     "Stillpoint · A Chess Practice": "Stillpoint · Une pratique des échecs",
     "Stillpoint: private, offline-capable chess practice with local Stockfish analysis": "Stillpoint : pratique des échecs privée et hors ligne, avec analyse Stockfish locale",
     "Skip to main content": "Aller au contenu principal",
@@ -486,6 +488,7 @@ export const french: LocaleDictionary = {
     "Solved with a hint—an independent retry is scheduled soon; only independent solves advance the interval.": "Résolu avec un indice — un essai autonome est prévu prochainement ; seules les réussites autonomes allongent l’intervalle.",
   },
   patterns: [
+    ...livingPatternsFr,
     [/^mate in (\d+)$/, "mat en $1"],
     [/^mate against in (\d+)$/, "mat adverse en $1"],
     [/^([+−-]?\d+\.\d+) pawns$/, "$1 pions"],

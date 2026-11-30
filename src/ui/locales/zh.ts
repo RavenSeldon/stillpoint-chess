@@ -1,9 +1,11 @@
 import { contentZh } from "../../data/locales/zh.js";
+import { livingPatternsZh, livingZh } from "./living.js";
 import type { LocaleDictionary } from "../localization.js";
 
 export const chinese: LocaleDictionary = {
   exact: {
     ...contentZh,
+    ...livingZh,
     "Stillpoint · A Chess Practice": "Stillpoint · 国际象棋修习",
     "Stillpoint: private, offline-capable chess practice with local Stockfish analysis": "Stillpoint：私密、可离线的国际象棋修习，由本地 Stockfish 提供分析",
     "Skip to main content": "跳到主要内容",
@@ -486,6 +488,7 @@ export const chinese: LocaleDictionary = {
     "Solved with a hint—an independent retry is scheduled soon; only independent solves advance the interval.": "借助提示解出——已安排稍后独立重试；只有独立解题才会延长复习间隔。",
   },
   patterns: [
+    ...livingPatternsZh,
     [/^mate in (\d+)$/, "在 $1 步内将杀"],
     [/^mate against in (\d+)$/, "对方将在 $1 步内将杀"],
     [/^([+−-]?\d+\.\d+) pawns$/, "$1 兵"],

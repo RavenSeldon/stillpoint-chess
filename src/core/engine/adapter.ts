@@ -1,6 +1,16 @@
 import { Chess, type Color } from "../chess/Chess.js";
 import type { Score } from "../eval/math.js";
 
+export type AnalysisLine = {
+  rank: number;
+  score: Score;
+  /** White-positive display score. Mate is saturated only for chart compatibility. */
+  scoreCp: number;
+  depth: number;
+  nodes: number;
+  pv: string[];
+};
+
 export type Analysis = {
   fen: string;
   bestMove: string | null;
@@ -13,11 +23,13 @@ export type Analysis = {
   pv: string[];
   engine: string;
   complete: boolean;
+  /** Independent MultiPV rows, sorted by rank; rank 1 is also the primary analysis. */
+  lines?: AnalysisLine[];
 };
 
 export interface EngineAdapter {
   init(): Promise<void>;
-  evaluatePosition(fen: string, depth?: number): Promise<Analysis>;
+  evaluatePosition(fen: string, effort?: number, multiPv?: number): Promise<Analysis>;
   getBestMove(fen: string, strength?: number): Promise<string | null>;
   cancel(): void;
   destroy(): void;
@@ -28,13 +40,17 @@ type Job = {
   depth: number;
   moveTime: number;
   strength: number | null;
+  multiPv: number;
   resolve: (analysis: Analysis) => void;
   reject: (error: Error) => void;
 };
 
-type ActiveJob = Job & { latest?: Partial<Analysis> };
+type ActiveJob = Job & {
+  latest?: Partial<Analysis>;
+  lines: Record<number, Partial<AnalysisLine>>;
+};
 
-const ENGINE_NAME = "Stockfish 19 Lite · single-threaded";
+export const ENGINE_NAME = "Stockfish 19 Lite · single-threaded";
 
 function displayCp(score: Score): number {
   const raw =
@@ -46,11 +62,12 @@ function displayCp(score: Score): number {
   return score.perspective === "w" ? raw : -raw;
 }
 
-/** Parse one UCI info line without flattening mate scores into centipawns. */
-export function parseUciInfo(line: string, sideToMove: Color): Partial<Analysis> {
+/** Parse one UCI info line without flattening mate scores or mixing MultiPV ranks. */
+export function parseUciInfo(line: string, sideToMove: Color): Partial<Analysis> & { multipv?: number } {
   if (!line.startsWith("info ")) return {};
   const depth = /\bdepth (\d+)/.exec(line);
   const nodes = /\bnodes (\d+)/.exec(line);
+  const multipv = /\bmultipv (\d+)/.exec(line);
   const cp = /\bscore cp (-?\d+)/.exec(line);
   const mate = /\bscore mate (-?\d+)/.exec(line);
   const pv = /\bpv (.+)$/.exec(line);
@@ -62,6 +79,7 @@ export function parseUciInfo(line: string, sideToMove: Color): Partial<Analysis>
   return {
     depth: depth ? Number(depth[1]) : undefined,
     nodes: nodes ? Number(nodes[1]) : undefined,
+    multipv: multipv ? Number(multipv[1]) : undefined,
     score,
     scoreCp: score ? displayCp(score) : undefined,
     pv: pv ? pv[1].trim().split(/\s+/) : undefined,
@@ -111,7 +129,9 @@ export class OfflineEngineAdapter implements EngineAdapter {
     const job = this.active;
     if (!job) return;
     if (line.startsWith("info ")) {
-      job.latest = { ...job.latest, ...parseUciInfo(line, job.fen.split(" ")[1] as Color) };
+      const { multipv = 1, ...parsed } = parseUciInfo(line, job.fen.split(" ")[1] as Color);
+      if (multipv === 1) job.latest = { ...job.latest, ...parsed };
+      job.lines[multipv] = { ...job.lines[multipv], ...parsed };
       return;
     }
     const best = /^bestmove\s+(\S+)/.exec(line);
@@ -133,6 +153,12 @@ export class OfflineEngineAdapter implements EngineAdapter {
     const score: Score = job.latest?.score || (terminal && terminal !== "1/2-1/2"
       ? { kind: "mate", moves: 0, perspective: side }
       : { kind: "cp", value: 0, perspective: side });
+    const lines = job.multiPv > 1
+      ? Object.entries(job.lines)
+        .map(([rank, candidate]) => ({ ...candidate, rank: Number(rank) }))
+        .filter((candidate): candidate is AnalysisLine => Boolean(candidate.score && candidate.pv && Number.isFinite(candidate.scoreCp) && Number.isFinite(candidate.depth) && Number.isFinite(candidate.nodes)))
+        .sort((a, b) => a.rank - b.rank)
+      : undefined;
     job.resolve({
       fen: job.fen,
       bestMove,
@@ -144,6 +170,7 @@ export class OfflineEngineAdapter implements EngineAdapter {
       pv: job.latest?.pv || [],
       engine: ENGINE_NAME,
       complete: true,
+      lines,
     });
     this.active = null;
     this.runNext();
@@ -158,7 +185,8 @@ export class OfflineEngineAdapter implements EngineAdapter {
     if (this.active || !this.queue.length || !this.worker) return;
     // Jobs can be queued only after init resolves, so an active worker is ready here.
     const job = this.queue.shift()!;
-    this.active = { ...job };
+    this.active = { ...job, lines: {} };
+    this.worker.postMessage(`setoption name MultiPV value ${job.multiPv}`);
     this.worker.postMessage("setoption name UCI_LimitStrength value false");
     this.worker.postMessage("setoption name Skill Level value 20");
     if (job.strength !== null) {
@@ -178,15 +206,17 @@ export class OfflineEngineAdapter implements EngineAdapter {
     );
   }
 
-  async evaluatePosition(fen: string, depth = 2) {
+  async evaluatePosition(fen: string, effort = 2, multiPv = 1) {
     new Chess(fen);
     await this.init();
+    const lines = Number.isFinite(multiPv) ? Math.max(1, Math.min(3, Math.round(multiPv))) : 1;
     return new Promise<Analysis>((resolve, reject) =>
       this.enqueue({
         fen,
         depth: 14,
-        moveTime: depth <= 2 ? 400 : 750,
+        moveTime: effort <= 2 ? 400 : 750,
         strength: null,
+        multiPv: lines,
         resolve,
         reject,
       }),
@@ -203,6 +233,7 @@ export class OfflineEngineAdapter implements EngineAdapter {
         depth: level === 6 ? 18 : 12,
         moveTime: [0, 120, 180, 250, 400, 650, 900][level],
         strength: level,
+        multiPv: 1,
         resolve,
         reject,
       }),

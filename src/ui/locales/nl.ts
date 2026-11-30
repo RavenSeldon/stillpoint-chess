@@ -1,9 +1,11 @@
 import { contentNl } from "../../data/locales/nl.js";
+import { livingNl, livingPatternsNl } from "./living.js";
 import type { LocaleDictionary } from "../localization.js";
 
 export const dutch: LocaleDictionary = {
   exact: {
     ...contentNl,
+    ...livingNl,
     "Stillpoint · A Chess Practice": "Stillpoint · Een schaakbeoefening",
     "Stillpoint: private, offline-capable chess practice with local Stockfish analysis": "Stillpoint: privé schaakoefening, offline beschikbaar met lokale Stockfish-analyse",
     "Skip to main content": "Naar hoofdinhoud",
@@ -486,6 +488,7 @@ export const dutch: LocaleDictionary = {
     "Solved with a hint—an independent retry is scheduled soon; only independent solves advance the interval.": "Opgelost met een hint — een zelfstandige poging is binnenkort gepland; alleen zelfstandig oplossen verlengt het interval.",
   },
   patterns: [
+    ...livingPatternsNl,
     [/^mate in (\d+)$/, "mat in $1"],
     [/^mate against in (\d+)$/, "mat tegen in $1"],
     [/^([+−-]?\d+\.\d+) pawns$/, "$1 pionnen"],

@@ -297,7 +297,7 @@ test("starter Blunder Bank is nonjudgmental and reveals a concrete mate lesson",
   await openPlay(page);
   await page.getByRole("button", { name: "Blunder Bank" }).click();
   await expect(page.getByText("This is a practice pattern, not one of your mistakes. Find checkmate in one move.")).toBeVisible();
-  await page.getByRole("button", { name: "Reveal & explain" }).click();
+  for (let level = 0; level < 5; level++) await page.locator("#blunder-hint").click();
   await expect(page.locator(".move-reading")).toContainText("Qh4#: queen from d8 to h4");
   await expect(page.locator(".move-purpose")).toContainText("White’s f- and g-pawn advances have exposed the king");
   await expect(page.locator(".move-lesson ul")).toContainText("Checkmate:");
@@ -315,8 +315,7 @@ test("an independent blunder repair offers a verified transfer test", async ({ p
   await expect(page.getByRole("heading", { name: "Transfer Test", exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Answer the transfer puzzle" }).fill("Qxf7#");
   await page.locator("#transfer-move-form button").click();
-  await expect(page.locator(".panel")).toContainText("Transfer confirmed");
-  await expect(page.locator(".panel")).toContainText("strongest evidence of learning");
+  await expect(page.locator(".panel")).toContainText("Independent transfer is confirmed in this observed-new position.");
   await page.getByRole("button", { name: "Back to Blunder Bank" }).click();
   await expect(page.getByRole("heading", { name: "Blunder Bank" })).toBeVisible();
   expect(errors).toEqual([]);
@@ -399,7 +398,7 @@ test("French and Dutch teaching persist and fit a mobile viewport", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 
   await page.locator('[data-view="blunders"]').click();
-  await page.locator("#blunder-hint").click();
+  for (let level = 0; level < 5; level++) await page.locator("#blunder-hint").click();
   await expect(page.locator(".move-purpose")).toContainText("La dame rejoint h4 par la diagonale");
 
   await page.locator('[data-view="settings"]').click();
@@ -502,7 +501,7 @@ test("Learning Path measures independent recall, retention, and transfer honestl
   await expect(page.locator(".evidence-metrics")).toContainText("Delayed retention");
   await expect(page.locator(".evidence-metrics")).toContainText("Transfer");
   await expect(page.getByText("Recall evidence appears after opening rehearsal or pattern repair.")).toBeVisible();
-  await expect(page.getByText("Transfer tests appear after you repair a personal mistake that has a verified pattern.")).toBeVisible();
+  await expect(page.getByText("Transfer tests appear after an independent repair with a verified pattern.")).toBeVisible();
 
   // Seed recorded evidence: one independent opening recall, one assisted,
   // one delayed independent repair of a personal mistake, one transfer success.
@@ -523,7 +522,7 @@ test("Learning Path measures independent recall, retention, and transfer honestl
             { id: "e1", area: "openings", correct: true, key: "italian", timestamp: now - DAY },
             { id: "e2", area: "openings", correct: true, key: "french#assisted", timestamp: now - DAY },
             { id: "e3", area: "tactics", correct: true, key: "own", timestamp: now - 2 * DAY },
-            { id: "e4", area: "tactics", correct: true, key: "transfer:fork", timestamp: now - DAY },
+            { id: "e4", area: "tactics", correct: true, key: "transfer:fork", timestamp: now - DAY, outcome: "independent", novelty: "new", transferType: "cued-transfer" },
           );
           const tx = db.transaction("state", "readwrite");
           tx.objectStore("state").put(state, "current");

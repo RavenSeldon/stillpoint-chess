@@ -39,17 +39,60 @@ test("composed feedback recursively translates explanations, scores, and goals",
 });
 
 test("multi-sentence verdicts and readable activity labels do not leak English", () => {
-  const independent = "Transfer confirmed: Qxf7#. You recognized the idea in a position you had never seen—the strongest evidence of learning this dojo measures.";
-  const assisted = "Correct: Qh4#. Solved with a hint—an independent retry is scheduled soon; only independent solves advance the interval.";
+  const independent = "Correct: Qxf7#. Independent transfer is confirmed in this observed-new position.";
+  const assisted = "Correct: Qh4#. Assisted completion recorded; independent reassessment is still needed.";
   for (const language of ["zh", "fr", "nl"]) {
     for (const source of [independent, assisted]) {
       const translated = translateText(source, language);
-      assert.ok(!translated.includes("You recognized"), `${language}: ${translated}`);
-      assert.ok(!translated.includes("Solved with"), `${language}: ${translated}`);
-      assert.ok(!translated.includes("strongest evidence"), `${language}: ${translated}`);
+      assert.notEqual(translated, source, `${language}: ${source}`);
+      assert.ok(!translated.includes("Independent transfer"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("Assisted completion"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("observed-new position"), `${language}: ${translated}`);
     }
     for (const source of ["Coordinate Blitz · e4", "Square Color · a1", "Knight Path · b1–f6", "Opening · Italian Game", "Transfer test · mate in one"]) {
       assert.notEqual(translateText(source, language), source, `${language}: ${source}`);
     }
+  }
+});
+
+test("competency counts, hint levels, and repair prompts translate dynamically", () => {
+  const sources = [
+    "Hint 3 of 5",
+    "4 evidence · 65% confidence",
+    "Observed: 2 independent · 1 delayed · 1 observed-new transfer.",
+    "A relevant destination is highlighted: f7. Which piece could use it?",
+    "The relevant piece begins on d8. Choose its destination.",
+    "Ask a concrete question: can you verify a mate in one here?",
+  ];
+  for (const language of ["zh", "fr", "nl"]) {
+    for (const source of sources) {
+      const translated = translateText(source, language);
+      assert.notEqual(translated, source, `${language}: ${source}`);
+      assert.ok(!translated.includes("confidence"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("Which piece"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("Choose its destination"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("concrete question"), `${language}: ${translated}`);
+    }
+  }
+  assert.equal(translateText("Hint 3 of 5", "zh"), "提示 3/5");
+  assert.equal(translateText("4 evidence · 65% confidence", "fr"), "4 données · 65 % de confiance");
+});
+
+
+test("coach memory counts and SAN controls translate dynamically", () => {
+  const sources = [
+    "2/3 moves reviewed · Partial · 1 measured blunder",
+    "Show line through Nf3",
+    "Estimated mean move accuracy 87% across 4 measured moves · 1 measured blunder.",
+    "Remembered partial review · 2 of 3 moves. Saved comparisons and alternatives reopened without rerunning Stockfish.",
+  ];
+  for (const language of ["zh", "fr", "nl"]) {
+    for (const source of sources) {
+      const translated = translateText(source, language);
+      assert.notEqual(translated, source, `${language}: ${source}`);
+      assert.ok(!translated.includes("moves reviewed"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("Show line"), `${language}: ${translated}`);
+    }
+    assert.ok(translateText(sources[1], language).includes("Nf3"));
   }
 });

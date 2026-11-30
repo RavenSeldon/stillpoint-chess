@@ -93,24 +93,24 @@ test("learning evidence separates independent recall, delayed retention, and tra
     attempt("openings", false, "italian"),                   // unsuccessful recall
     attempt("tactics", true, "own", now - 3 * DAY),          // delayed (>1d after capture), independent → retained
     attempt("tactics", true, "own", now - 4.5 * DAY),        // only 12h after capture → not a retention test
-    attempt("tactics", false, "own#assisted", now - 2 * DAY),// delayed but assisted failure → delayed, not retained
+    attempt("tactics", false, "own", now - 2 * DAY),         // delayed unsuccessful response → delayed, not retained
     attempt("tactics", true, "starter"),                     // starter blunder: recall, never retention
-    attempt("tactics", true, "transfer:fork"),               // transfer, independent
-    attempt("tactics", true, "transfer:fork#assisted"),      // transfer, assisted
-    attempt("tactics", false, "transfer:mate-one"),          // transfer, unsuccessful
+    { ...attempt("tactics", true, "transfer:fork"), novelty: "new", transferType: "cued-transfer" },
+    { ...attempt("tactics", true, "transfer:fork#assisted"), novelty: "new", transferType: "cued-transfer" },
+    { ...attempt("tactics", false, "transfer:mate-one"), novelty: "new", transferType: "cued-transfer" },
     attempt("visualization", true, "color:a1"),              // unrelated area → no measure
   ];
   const evidence = buildLearningEvidence(state, now);
-  assert.deepEqual(evidence.recall, { independent: 4, assisted: 1, unsuccessful: 2 });
+  assert.deepEqual(evidence.recall, { independent: 4, corrected: 0, assisted: 1, unsuccessful: 2, revealed: 0 });
   assert.deepEqual(evidence.retention, { retained: 1, delayed: 2 });
-  assert.deepEqual(evidence.transfer, { transferred: 1, attempts: 3 });
+  assert.deepEqual(evidence.transfer, { transferred: 1, attempts: 3, unestablished: 0 });
 });
 
 test("learning evidence begins with honest zeros", () => {
   const evidence = buildLearningEvidence(freshState(), now);
-  assert.deepEqual(evidence.recall, { independent: 0, assisted: 0, unsuccessful: 0 });
+  assert.deepEqual(evidence.recall, { independent: 0, corrected: 0, assisted: 0, unsuccessful: 0, revealed: 0 });
   assert.deepEqual(evidence.retention, { retained: 0, delayed: 0 });
-  assert.deepEqual(evidence.transfer, { transferred: 0, attempts: 0 });
+  assert.deepEqual(evidence.transfer, { transferred: 0, attempts: 0, unestablished: 0 });
 });
 
 test("new opening events do not duplicate aggregate SRS evidence", () => {

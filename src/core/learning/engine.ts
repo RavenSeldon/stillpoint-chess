@@ -1,5 +1,6 @@
 import { due } from "../srs/scheduler.js";
 import type { LearningArea, LearningAttempt, SaveState } from "../storage/db.js";
+import { baseAttemptKey, independentSuccess, outcomeOf, understandingEvidence } from "./attempts.js";
 
 export type LearningTarget = "play" | "openings" | "visualize" | "endgames" | "blunders" | "masters";
 export type PracticeMode = "coordinates" | "color" | "knight" | "calculation" | "guess" | "drill";
@@ -95,7 +96,10 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
   const result = {} as Record<LearningArea, Evidence[]>;
   for (const area of skillOrder) result[area] = [];
   for (const attempt of state.learning) {
-    result[attempt.area].push({ value: attempt.correct ? 1 : 0, weight: 1, timestamp: attempt.timestamp });
+    if (!understandingEvidence(attempt)) continue;
+    const outcome = outcomeOf(attempt);
+    const value = outcome === "independent" ? 1 : outcome === "corrected" ? 0.7 : outcome === "assisted" ? 0.45 : 0;
+    result[attempt.area].push({ value, weight: outcome === "assisted" ? 0.5 : 1, timestamp: attempt.timestamp });
   }
   for (const game of state.games) {
     if (game.mode && game.mode !== "play") continue;
@@ -103,16 +107,17 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
   }
 
   for (const [key, srs] of Object.entries(state.srs)) {
-    const recorded = historyStats(state.learning, (attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted"));
+    const recorded = historyStats(state.learning, (attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted") && !["invalid", "unverified", "skipped"].includes(outcomeOf(attempt)));
+    const independent = state.learning.filter((attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted") && independentSuccess(attempt)).length;
     const attempts = Math.max(0, srs.attempts - recorded.attempts);
-    const correct = Math.max(0, srs.correctCount - recorded.correct);
+    const correct = Math.max(0, srs.correctCount - independent);
     const masteryAdjustment = (srs.masteryPercent / 100 - (attempts ? correct / attempts : 0)) * 0.25;
     aggregate(result.openings, attempts, correct, 0, masteryAdjustment);
   }
 
   for (const blunder of state.blunders) {
-    const recorded = historyStats(state.learning, (attempt) => attempt.area === "tactics" && attempt.key === blunder.id);
-    aggregate(result.tactics, Math.max(0, blunder.solved - recorded.correct), Math.max(0, blunder.solved - recorded.correct), blunder.timestamp || 0);
+    const independent = state.learning.filter((attempt) => attempt.area === "tactics" && baseAttemptKey(attempt.key) === blunder.id && independentSuccess(attempt)).length;
+    aggregate(result.tactics, Math.max(0, blunder.solved - independent), Math.max(0, blunder.solved - independent), blunder.timestamp || 0);
   }
 
   const colors = historyStats(state.learning, (attempt) => attempt.area === "visualization" && attempt.key.startsWith("color:"));
@@ -129,7 +134,10 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
 
 function recentChange(state: LearningState, area: LearningArea, now: number) {
   const events = [
-    ...state.learning.filter((attempt) => attempt.area === area).map((attempt) => ({ timestamp: attempt.timestamp, value: attempt.correct ? 1 : 0 })),
+    ...state.learning.filter((attempt) => attempt.area === area && understandingEvidence(attempt)).map((attempt) => {
+      const outcome = outcomeOf(attempt);
+      return { timestamp: attempt.timestamp, value: outcome === "independent" ? 1 : outcome === "corrected" ? 0.7 : outcome === "assisted" ? 0.45 : 0 };
+    }),
     ...(area === "play" ? state.games.filter((game) => !game.mode || game.mode === "play").map((game) => ({ timestamp: game.date, value: contextualGameValue(game) })) : []),
   ].filter((event) => event.timestamp <= now).sort((a, b) => b.timestamp - a.timestamp);
   if (events.length < 4) return null;
@@ -167,38 +175,44 @@ function recommendationFor(area: LearningArea, skill: SkillProfile, key?: string
  * and transfer stay separate questions with separate answers.
  */
 export type LearningEvidence = {
-  /** Openings and pattern repairs completed: independently, with hints, or not completed. */
-  recall: { independent: number; assisted: number; unsuccessful: number };
-  /** Personal mistakes revisited a day or more after capture; retained = re-solved without hints. */
+  recall: { independent: number; corrected: number; assisted: number; unsuccessful: number; revealed: number };
   retention: { retained: number; delayed: number };
-  /** Verified patterns attempted in unseen positions; transferred = solved without hints. */
-  transfer: { transferred: number; attempts: number };
+  /** Only observed-new positions enter the measured transfer fraction. */
+  transfer: { transferred: number; attempts: number; unestablished: number };
 };
 
 export function buildLearningEvidence(state: Pick<SaveState, "learning" | "blunders">): LearningEvidence {
-  const recall = { independent: 0, assisted: 0, unsuccessful: 0 };
+  const recall = { independent: 0, corrected: 0, assisted: 0, unsuccessful: 0, revealed: 0 };
   const retention = { retained: 0, delayed: 0 };
-  const transfer = { transferred: 0, attempts: 0 };
+  const transfer = { transferred: 0, attempts: 0, unestablished: 0 };
   const personal = new Map(
     state.blunders.filter((blunder) => !blunder.starter && blunder.timestamp !== undefined).map((blunder) => [blunder.id, blunder.timestamp!]),
   );
   for (const attempt of state.learning) {
-    const assisted = attempt.key.endsWith("#assisted");
-    const key = assisted ? attempt.key.slice(0, -"#assisted".length) : attempt.key;
+    const outcome = outcomeOf(attempt);
+    const key = baseAttemptKey(attempt.key);
     if (key.startsWith("transfer:")) {
-      transfer.attempts += 1;
-      if (attempt.correct && !assisted) transfer.transferred += 1;
+      if (outcome === "invalid" || outcome === "unverified" || outcome === "skipped" || outcome === "revealed") continue;
+      if (attempt.novelty === "new") {
+        transfer.attempts += 1;
+        if (outcome === "independent") transfer.transferred += 1;
+      } else if (attempt.novelty !== "familiar" && attempt.novelty !== "exact") {
+        transfer.unestablished += 1;
+      }
       continue;
     }
     if (attempt.area === "openings" || attempt.area === "tactics") {
-      if (!attempt.correct) recall.unsuccessful += 1;
-      else if (assisted) recall.assisted += 1;
-      else recall.independent += 1;
+      if (outcome === "independent") recall.independent += 1;
+      else if (outcome === "corrected") recall.corrected += 1;
+      else if (outcome === "assisted") recall.assisted += 1;
+      else if (outcome === "unsuccessful") recall.unsuccessful += 1;
+      else if (outcome === "revealed") recall.revealed += 1;
     }
     const captured = attempt.area === "tactics" ? personal.get(key) : undefined;
-    if (captured !== undefined && attempt.timestamp >= captured + DAY) {
+    const delayed = attempt.reviewKind === "delayed" || attempt.reviewKind === "relearning" || (attempt.reviewKind === undefined && captured !== undefined && attempt.timestamp >= captured + DAY);
+    if (delayed && understandingEvidence(attempt)) {
       retention.delayed += 1;
-      if (attempt.correct && !assisted) retention.retained += 1;
+      if (independentSuccess(attempt)) retention.retained += 1;
     }
   }
   return { recall, retention, transfer };

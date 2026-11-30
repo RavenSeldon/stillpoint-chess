@@ -54,7 +54,7 @@ for (const locale of locales) {
         await expect(page.locator("main")).toContainText(translateText("Promote your pawn or checkmate.", locale.id));
       }
       if (view === "blunders") {
-        await page.locator("#blunder-hint").click();
+        for (let level = 0; level < 5; level++) await page.locator("#blunder-hint").click();
         await expect(page.locator(".move-purpose")).toContainText(translateText("The queen reaches h4 with check along the diagonal to e1. White’s f- and g-pawn advances have exposed the king, and there is no legal answer to this check.", locale.id));
       }
       if (view === "masters") {

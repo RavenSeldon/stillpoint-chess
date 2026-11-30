@@ -1,5 +1,5 @@
 import { Chess, INITIAL_FEN, type Color } from "../core/chess/Chess.js";
-import { OfflineEngineAdapter } from "../core/engine/adapter.js";
+import { ENGINE_NAME, OfflineEngineAdapter } from "../core/engine/adapter.js";
 import {
   cpToWinProbability,
   moveAccuracy,
@@ -18,15 +18,22 @@ import {
 import {
   LocalDatabase,
   freshState,
+  mergeSaveStates,
   validateSave,
   type SaveState,
   type Blunder,
   type LearningArea,
+  type LearningAttempt,
   type Theme,
 } from "../core/storage/db.js";
 import { PRACTICE_RECOVERY_KEY, parsePracticeRecovery } from "../core/storage/recovery.js";
-import { freshSrs, due, review, reviewAssisted } from "../core/srs/scheduler.js";
+import { freshSrs, due, scheduleReview, reviewKind as memoryReviewKind, DAY as SRS_DAY, type SRS } from "../core/srs/scheduler.js";
 import { buildLearningEvidence, buildLearningProfile, type Recommendation } from "../core/learning/engine.js";
+import { buildCompetencyProfile } from "../core/learning/competencies.js";
+import { baseAttemptKey, freshActiveAttempt, outcomeLabel, outcomeOf, successfulOutcome, type ActiveAttempt, type AttemptOutcome, type Novelty, type VerificationStatus } from "../core/learning/attempts.js";
+import { addExposure, positionIdentity, selectTransferCandidate, type ExposureSource } from "../core/learning/exposure.js";
+import { comparableAnalysisSet } from "../core/engine/evidence.js";
+import { alternativesFromAnalysis, buildMatchMemory, summarizeReviews, MAX_MATCH_MEMORIES, type ReviewEntry, type SavedGameLike } from "../core/coach/review.js";
 import { explainMove } from "../core/learning/explanations.js";
 import { guideCopy, languageNames, languageTags, lessonCopy, lessonLanguages, scopeNotes, starterLessons, type LessonLanguage } from "../core/learning/languages.js";
 import {
@@ -86,18 +93,6 @@ const themeColors: Record<Theme, string> = {
   ember: "#f6ead9",
 };
 
-type ReviewEntry = {
-  ply: number;
-  fenBefore: string;
-  played: string;
-  best: string | null;
-  bestUci: string | null;
-  loss: number;
-  grade: Grade;
-  whiteCp: number;
-  /** True when the search was too shallow to justify a confident label. */
-  unverified?: boolean;
-};
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -130,17 +125,24 @@ export class App {
     player: Color;
     gameResult: string | null;
     gameSaved: boolean;
+    currentGameId: string | null;
+    reviews: ReviewEntry[];
+    rememberedReview: boolean;
     selectedTime: string;
     clocks: number[];
     increment: number;
     coach: boolean;
     status: string;
+    coachMessage: string;
+    coachLesson: string;
   } | null = null;
   private boardBlind: BlindTier = "standard";
   private peekUntil = 0;
   private coach = true;
   private depth = 3;
   private reviews: ReviewEntry[] = [];
+  private currentGameId: string | null = null;
+  private rememberedReview = false;
   private installPrompt: InstallPromptEvent | null = null;
   private installStatus = "";
   private installed = false;
@@ -168,14 +170,15 @@ export class App {
   private openingRecorded = false;
   private openingFeedback = "";
   private openingLastSan = "";
-  private decisionReview: { fen: string; uci: string; played: string; best: string } | null = null;
+  private decisionReview: { reviewIndex: number; lineIndex: number; step: number } | null = null;
   private decisionView = false;
   private analyzing = false;
   private analysisProgress = "";
   private blunderBusy = false;
-  private blunderHinted = false;
-  private transfer: { puzzle: TransferPuzzle; hinted: boolean; feedback: string; showLesson: boolean } | null = null;
-  private transferOffer: TransferPuzzle | null = null;
+  private blunderFilter: "due" | "new" | "relearning" | "transfer" | "retained" | "all" | "archived" = "due";
+  private blunderCompletion: { attemptId: string; outcome: AttemptOutcome } | null = null;
+  private transfer: { puzzle: TransferPuzzle; hinted: boolean; feedback: string; showLesson: boolean; novelty: Novelty; originId: string; completed: boolean } | null = null;
+  private transferOffer: { puzzle: TransferPuzzle; novelty: Novelty; originId: string } | null = null;
   private gym: "coordinates" | "color" | "knight" | "calculation" =
     "coordinates";
   private sprintRemaining = 60;
@@ -196,6 +199,7 @@ export class App {
   private calculationId = calculations[0].id;
   private calculationFeedback = "";
   private calculationRevealed = false;
+  private calculationCompleted = false;
   private endgameId = endgames[0].id;
   private blunderId = "example-0";
   private blunderFeedback = "";
@@ -204,6 +208,7 @@ export class App {
   private masterIndex = 0;
   private masterMode: "study" | "guess" = "study";
   private masterFeedback = "";
+  private masterCompleted = false;
   private announcements = "";
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(private root: HTMLElement) {}
@@ -307,16 +312,64 @@ export class App {
   private saveSoon() {
     this.save().catch((e) => this.announce("Storage error: " + e.message));
   }
-  private recordLearning(area: LearningArea, correct: boolean, key: string) {
+  private recordLearning(
+    area: LearningArea,
+    outcome: AttemptOutcome,
+    key: string,
+    details: Partial<Omit<LearningAttempt, "id" | "area" | "correct" | "key" | "timestamp" | "outcome">> & { id?: string } = {},
+  ) {
+    const timestamp = Date.now();
+    const id = details.id || crypto.randomUUID();
+    if (this.state.learning.some((attempt) => attempt.id === id)) return false;
+    const { id: _ignored, ...evidence } = details;
     this.state.learning.unshift({
-      id: crypto.randomUUID(),
+      id,
       area,
-      correct,
+      correct: successfulOutcome(outcome),
+      outcome,
       key,
-      timestamp: Date.now(),
+      timestamp,
+      sessionId: details.sessionId || crypto.randomUUID(),
+      ...evidence,
     });
-    this.state.learning = this.state.learning.slice(0, 2000);
     this.saveSoon();
+    return true;
+  }
+  private expose(fen: string, exerciseId: string, source: ExposureSource) {
+    if (addExposure(this.state.exposures, fen, exerciseId, source, Date.now())) this.saveSoon();
+  }
+  private activeAttempt(exerciseId: string, fen?: string, forceNew = false, priorOutcome?: AttemptOutcome): ActiveAttempt {
+    const existing = this.state.activeAttempts[exerciseId];
+    if (!forceNew && existing?.status === "active") return existing;
+    const attempt = freshActiveAttempt(crypto.randomUUID(), exerciseId, Date.now(), fen ? positionIdentity(fen) : undefined, priorOutcome);
+    this.state.activeAttempts[exerciseId] = attempt;
+    this.saveSoon();
+    return attempt;
+  }
+  private completeAttempt(
+    active: ActiveAttempt,
+    area: LearningArea,
+    outcome: AttemptOutcome,
+    key: string,
+    details: Partial<Omit<LearningAttempt, "id" | "area" | "correct" | "key" | "timestamp" | "outcome">> = {},
+  ) {
+    if (active.status === "completed") return false;
+    active.status = "completed";
+    const recorded = this.recordLearning(area, outcome, key, {
+      ...details,
+      id: `attempt:${active.id}:final`,
+      sessionId: active.id,
+      exerciseId: active.exerciseId,
+      positionId: active.positionId,
+      startedAt: active.startedAt,
+      responseTimeMs: Math.max(0, Date.now() - active.startedAt),
+      hintLevel: active.hintLevel,
+      answerRevealed: active.answerRevealed,
+      incorrectAttempts: active.incorrectAttempts,
+    });
+    if (this.state.activeAttempts[active.exerciseId]?.id === active.id) delete this.state.activeAttempts[active.exerciseId];
+    this.saveSoon();
+    return recorded;
   }
   private savePracticeRecovery() {
     if (this.playMode !== "play" || this.view !== "play") return;
@@ -356,6 +409,10 @@ export class App {
       this.orientation = saved.orientation;
       this.gameResult = saved.gameResult;
       this.gameSaved = saved.gameSaved;
+      const recoveredMemory = saved.gameSaved ? this.state.matchMemories.find((memory) => memory.pgn === this.game.pgn(this.gameResult || undefined) && memory.playerSide === this.player) : undefined;
+      this.currentGameId = recoveredMemory?.id || null;
+      this.reviews = recoveredMemory?.reviews || [];
+      this.rememberedReview = Boolean(recoveredMemory?.reviews.length);
       this.selectedTime = saved.selectedTime;
       this.clocks = [...saved.clocks];
       this.increment = saved.increment;
@@ -385,11 +442,16 @@ export class App {
         player: this.player,
         gameResult: this.gameResult,
         gameSaved: this.gameSaved,
+        currentGameId: this.currentGameId,
+        reviews: this.reviews,
+        rememberedReview: this.rememberedReview,
         selectedTime: this.selectedTime,
         clocks: [...this.clocks],
         increment: this.increment,
         coach: this.coach,
         status: this.status,
+        coachMessage: this.coachMessage,
+        coachLesson: this.coachLesson,
       };
       this.savePracticeRecovery();
     }
@@ -404,11 +466,16 @@ export class App {
       this.player = p.player;
       this.gameResult = p.gameResult;
       this.gameSaved = p.gameSaved;
+      this.currentGameId = p.currentGameId;
+      this.reviews = p.reviews;
+      this.rememberedReview = p.rememberedReview;
       this.selectedTime = p.selectedTime;
       this.clocks = p.clocks;
       this.increment = p.increment;
       this.coach = p.coach;
       this.status = p.status;
+      this.coachMessage = p.coachMessage;
+      this.coachLesson = p.coachLesson;
       this.playSnapshot = null;
       this.playMode = "play";
     }
@@ -665,7 +732,11 @@ export class App {
     if (namespace === "coordinate") return `Coordinate Blitz · ${detail}`;
     if (namespace === "color") return `Square Color · ${detail}`;
     if (namespace === "knight") return `Knight Path · ${detail.replace("-", "–")}`;
-    if (namespace === "transfer") return `Transfer test · ${patternLabels[detail as keyof typeof patternLabels] || detail}`;
+    if (namespace === "transfer") {
+      const exerciseId = detail.split(":")[0];
+      const pattern = transferPuzzles.find((item) => item.id === exerciseId)?.pattern || this.state.blunders.find((item) => item.id === exerciseId)?.pattern;
+      return `Transfer practice · ${pattern ? patternLabels[pattern] : exerciseId}`;
+    }
     const opening = openings.find((item) => item.id === key);
     if (opening) return `Opening · ${opening.title}`;
     const calculation = calculations.find((item) => item.id === key);
@@ -693,36 +764,37 @@ export class App {
       const age = Math.max(0, Date.now() - attempt.timestamp);
       const when = age < 60_000 ? "just now" : age < 3_600_000 ? `${Math.floor(age / 60_000)} min ago` : age < 86_400_000 ? `${Math.floor(age / 3_600_000)} hr ago` : `${Math.floor(age / 86_400_000)} d ago`;
       const skill = profile.skills.find((item) => item.id === attempt.area)!;
-      const assisted = attempt.key.endsWith("#assisted");
-      const keyLabel = assisted ? attempt.key.slice(0, -"#assisted".length) : attempt.key;
-      return `<div class="activity-row"><span><b>${esc(skill.label)}</b><small>${esc(this.activityLabel(keyLabel))}</small></span><span class="activity-result ${attempt.correct ? "positive" : ""}">${assisted ? "Assisted" : attempt.correct ? "Completed" : "Review"} · ${when}</span></div>`;
+      const outcome = outcomeOf(attempt);
+      return `<div class="activity-row"><span><b>${esc(skill.label)}</b><small>${esc(this.activityLabel(baseAttemptKey(attempt.key)))}</small></span><span class="activity-result ${successfulOutcome(outcome) ? "positive" : ""}">${outcomeLabel(outcome)} · ${when}</span></div>`;
     }).join("") : `<p class="helper">Your completed exercises will appear here. Nothing leaves this device.</p>`;
     return `<div class="workspace-heading"><div><span class="overline">YOUR LEARNING PATH</span><h1>Practice what matters next</h1><p>A changing plan shaped by your games, recall, mistakes, and training history.</p></div><span class="current-mode">LOCAL & EXPLAINABLE <span class="status-dot"></span></span></div>
       <div class="path-overview"><section class="panel path-intro"><span class="overline">A LIVING PRACTICE</span><h2>${profile.recordedAttempts ? "Your path is adapting" : "Begin with a gentle baseline"}</h2><p>${insight}</p><div class="metrics wide"><div><b>${profile.recentAttempts}</b><small>Attempts · 7 days</small></div><div><b>${this.state.games.filter((game) => !game.mode || game.mode === "play").length}</b><small>Practice games</small></div><div><b>${Object.values(this.state.srs).filter((item) => due(item)).length}</b><small>Lines due</small></div></div></section>
       <section class="panel"><span class="overline">HOW TO READ THIS</span><h2>Signals, not judgments</h2><p>Readiness combines observed outcomes, recency, and a small neutral prior. Confidence grows with evidence. It is not Elo, a diagnosis, or a prediction of your potential.</p><p class="helper">Recommendations always open the existing local exercises; no account or remote analysis is used.</p></section></div>
       <div class="learning-grid"><section class="panel"><span class="overline">RECOMMENDED NEXT</span><h2>Your next four steps</h2><div class="recommendation-list">${recommendations}</div></section><section class="panel"><span class="overline">PRACTICE PROFILE</span><h2>Strengths & growth edges</h2><div class="skill-list">${skills}</div></section></div>
+      ${this.competencyHtml()}
       ${this.evidenceHtml()}
       <section class="panel activity-panel"><span class="overline">RECENT LEARNING</span><h2>Your practice trail</h2>${activity}</section>`;
   }
 
-  /**
-   * The three measures the project judges itself by: independent recall,
-   * delayed retention, and transfer. Fractions over raw counts, never
-   * percentages dressed up as ratings; honest guidance when a measure has
-   * no evidence yet.
-   */
+  private competencyHtml() {
+    const profile = buildCompetencyProfile(this.state);
+    const cards = profile.map((item) => `<article class="competency-card"><div class="competency-meta"><span class="competency-state">${esc(item.state)}</span><span>${item.evidence} evidence · ${item.confidence}% confidence</span></div><h3>${esc(item.definition.name)}</h3><p>${esc(item.definition.description)}</p>${item.regressed ? `<p><b>Review signal:</b> recent delayed evidence weakened; peak ${esc(item.peakState)} remains in history.</p>` : ""}<details><summary>Why this state?</summary><p><b>Observed:</b> ${item.independent} independent · ${item.retained} delayed · ${item.transferred} observed-new transfer.</p><p><b>Success:</b> ${esc(item.definition.successCriteria)}</p><p><b>Advancement requires:</b> ${esc(item.definition.advancementEvidence)}</p><p><b>Reinforce with:</b> ${esc(item.definition.reinforcement)}</p></details></article>`).join("");
+    return `<section class="panel competency-panel"><span class="overline">COMPETENCY GRAPH · VERSION 1</span><h2>What your practice demonstrates</h2><p class="helper">Current ability and evidence confidence are separate. States can regress when delayed recall weakens; earlier accomplishments remain in history.</p><div class="competency-grid">${cards}</div></section>`;
+  }
   private evidenceHtml() {
     const evidence = buildLearningEvidence(this.state);
-    const recallTotal = evidence.recall.independent + evidence.recall.assisted + evidence.recall.unsuccessful;
-    const metric = (done: number, total: number, label: string) =>
-      `<div><b>${total ? `${done}/${total}` : "—"}</b><small>${label}</small></div>`;
+    const recall = evidence.recall;
+    const recallTotal = recall.independent + recall.corrected + recall.assisted + recall.unsuccessful + recall.revealed;
+    const metric = (done: number, total: number, label: string) => `<div><b>${total ? `${done}/${total}` : "—"}</b><small>${label}</small></div>`;
     const notes: string[] = [];
-    if (recallTotal && evidence.recall.assisted)
-      notes.push(`${evidence.recall.assisted} completion${evidence.recall.assisted === 1 ? "" : "s"} used a hint and ${evidence.recall.assisted === 1 ? "is" : "are"} counted separately, not as independent recall.`);
+    if (recall.assisted) notes.push(`${recall.assisted} completion${recall.assisted === 1 ? "" : "s"} used a hint and ${recall.assisted === 1 ? "is" : "are"} counted separately, not as independent recall.`);
+    if (recall.corrected) notes.push(`${recall.corrected} corrected completion${recall.corrected === 1 ? " is" : "s are"} useful repair evidence, not first-attempt independence.`);
+    if (recall.revealed) notes.push(`${recall.revealed} answer${recall.revealed === 1 ? " was" : "s were"} revealed for instruction and scheduled for reassessment.`);
     if (!recallTotal) notes.push("Recall evidence appears after opening rehearsal or pattern repair.");
     if (!evidence.retention.delayed) notes.push("Retention is measured when a repaired mistake from your own games is revisited a day or more later.");
-    if (!evidence.transfer.attempts) notes.push("Transfer tests appear after you repair a personal mistake that has a verified pattern.");
-    return `<section class="panel evidence-panel"><span class="overline">EVIDENCE OF LEARNING</span><h2>Is it sticking?</h2><p class="helper">Three measures, computed on this device only. They describe your recorded practice — not your potential.</p><div class="metrics wide evidence-metrics">${metric(evidence.recall.independent, recallTotal, "Independent recall · openings and repairs completed without hints")}${metric(evidence.retention.retained, evidence.retention.delayed, "Delayed retention · own mistakes re-solved a day or more later")}${metric(evidence.transfer.transferred, evidence.transfer.attempts, "Transfer · verified ideas solved in new positions")}</div>${notes.length ? `<p class="helper">${notes.map(esc).join(" ")}</p>` : ""}</section>`;
+    if (!evidence.transfer.attempts) notes.push("Transfer tests appear after an independent repair with a verified pattern.");
+    if (evidence.transfer.unestablished) notes.push(`${evidence.transfer.unestablished} transfer attempt${evidence.transfer.unestablished === 1 ? " has" : "s have"} unestablished novelty and is excluded from the measured fraction.`);
+    return `<section class="panel evidence-panel"><span class="overline">EVIDENCE OF LEARNING</span><h2>Is it sticking?</h2><p class="helper">Three measures, computed on this device only. They describe your recorded practice — not your potential.</p><div class="metrics wide evidence-metrics">${metric(recall.independent, recallTotal, "Independent recall · first-attempt openings and repairs without hints")}${metric(evidence.retention.retained, evidence.retention.delayed, "Delayed retention · own mistakes re-solved a day or more later")}${metric(evidence.transfer.transferred, evidence.transfer.attempts, "Transfer · verified ideas solved in observed-new positions")}</div>${notes.length ? `<p class="helper">${notes.map(esc).join(" ")}</p>` : ""}</section>`;
   }
   private wirePath() {
     const profile = buildLearningProfile(this.state);
@@ -762,16 +834,55 @@ export class App {
     }
     this.switchView(recommendation.target);
   }
+  private decisionEntry() {
+    return this.decisionReview ? this.reviews[this.decisionReview.reviewIndex] || null : null;
+  }
+  private decisionLine() {
+    const entry = this.decisionEntry();
+    return entry && this.decisionReview ? entry.alternatives?.[this.decisionReview.lineIndex] || null : null;
+  }
+  private decisionPosition() {
+    const entry = this.decisionEntry();
+    if (!entry) return this.game;
+    const game = new Chess(entry.fenBefore);
+    const line = this.decisionLine();
+    if (line && this.decisionReview) {
+      for (const uci of line.pvUci.slice(0, this.decisionReview.step)) game.move(uci);
+    }
+    return game;
+  }
+  private decisionHtml() {
+    const entry = this.decisionEntry();
+    if (!entry || !this.decisionReview) return "";
+    if (!this.decisionView) return `<div class="button-row">${btn("decision-show", `Explore alternatives · ${esc(entry.best || entry.played)}`)}</div>`;
+    const lines = entry.alternatives || [];
+    const line = this.decisionLine();
+    const tabs = lines.map((candidate, index) => `<button id="alternative-${candidate.rank}" type="button" class="alternative-tab ${index === this.decisionReview!.lineIndex ? "active" : ""}" data-alternative="${index}" aria-pressed="${index === this.decisionReview!.lineIndex}">${candidate.rank === 1 ? "Preferred" : `Alternative ${candidate.rank}`} · ${esc(candidate.san)}</button>`).join("");
+    const sequence = line ? line.pvSan.map((san, index) => `<button id="line-step-${index + 1}" type="button" class="line-move ${this.decisionReview!.step === index + 1 ? "current" : ""}" data-line-step="${index + 1}" aria-label="Show line through ${esc(san)}">${index % 2 === 0 ? `${Math.floor(index / 2) + 1}. ` : ""}${esc(san)}</button>`).join("") : "";
+    return `<section class="line-explorer" aria-labelledby="line-explorer-title"><span class="overline">DECISION EXPLORER</span><h3 id="line-explorer-title">Before ${esc(entry.played)}</h3><p class="helper">Compare the candidate moves, then step through one legal engine continuation.</p>${tabs ? `<div class="alternative-tabs" role="group" aria-label="Candidate moves">${tabs}</div>` : ""}${line ? `<p class="line-evaluation">White: ${esc(scoreText(line.score, "w"))} · depth ${line.depth} · ${line.nodes.toLocaleString()} nodes</p><div class="line-sequence" aria-label="Engine continuation">${sequence}</div><div class="button-row">${btn("line-prev", "← Previous", "", this.decisionReview.step === 0)}${btn("line-next", "Next →", "", this.decisionReview.step >= line.pvUci.length)}</div><p class="helper">Step ${this.decisionReview.step} of ${line.pvUci.length}. This PV is one engine continuation, not a forced prediction or an explanation of human intent.</p>` : `<p class="helper">No sufficiently deep alternative PV was stored. The arrow still marks the preferred move; limited evidence is not presented as a verdict.</p>`}<div class="button-row">${btn("decision-back", "Back to the current position", "primary")}</div></section>`;
+  }
   private reviewHtml() {
     if (!this.reviews.length) return "";
-    const average = this.reviews.reduce((sum, item) => sum + moveAccuracy(item.loss), 0) / this.reviews.length;
-    const critical = [...this.reviews].sort((a, b) => b.loss - a.loss).slice(0, 3);
+    const summary = summarizeReviews(this.reviews);
+    const measurement = summary.measured
+      ? `Estimated mean move accuracy ${summary.meanAccuracy!.toFixed(0)}% across ${summary.measured} measured move${summary.measured === 1 ? "" : "s"} · ${summary.blunders} measured blunder${summary.blunders === 1 ? "" : "s"}.`
+      : "No measured accuracy yet; completed searches were too shallow for comparable verdicts.";
+    const limited = summary.limited ? ` ${summary.limited} comparison${summary.limited === 1 ? " has" : "s have"} limited evidence and ${summary.limited === 1 ? "is" : "are"} excluded from those measured claims.` : "";
+    const critical = [...this.reviews].sort((a, b) => Number(Boolean(a.unverified)) - Number(Boolean(b.unverified)) || b.loss - a.loss).slice(0, 3);
     const points = this.reviews.map((item, index) => {
       const x = this.reviews.length === 1 ? 120 : 8 + index * (224 / (this.reviews.length - 1));
       const y = 34 - Math.max(-1000, Math.min(1000, item.whiteCp)) / 1000 * 25;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(" ");
-    return `<div class="section-rule"></div><div class="review-card"><h3>Your review</h3><p class="helper">Estimated mean move accuracy ${average.toFixed(0)}% · ${this.reviews.filter(item => item.grade === "Blunder").length} blunder(s). Both continuations were searched from the same position under identical limits. The graph shows your reviewed positions from White’s perspective.</p><svg class="eval-chart" viewBox="0 0 240 68" role="img" aria-label="Evaluation trace for your reviewed moves"><line x1="0" y1="34" x2="240" y2="34" class="eval-zero"/><polyline points="${points}" class="eval-line"/></svg><h3>Largest turning points</h3>${critical.map(item => `<div class="critical-row"><span><b>${esc(item.played)}</b> · ${item.unverified ? "Limited evidence" : item.grade} · −${item.loss.toFixed(1)} pp${item.best ? ` · Preferred ${esc(item.best)}` : ""}</span>${item.bestUci ? `<button class="btn" type="button" data-decision="${this.reviews.indexOf(item)}">Review</button>` : ""}<button class="btn" type="button" data-practice="${esc(item.fenBefore)}">Practice</button></div>`).join("")}</div>`;
+    return `<div class="section-rule"></div><div class="review-card">${this.rememberedReview ? '<p class="remembered-review">Remembered review · saved engine evidence reopened without a new search.</p>' : ""}<h3>Your review</h3><p class="helper">${esc(measurement + limited)} Played and preferred continuations were searched from the same position under identical limits. The graph shows reviewed positions from White’s perspective.</p><svg class="eval-chart" viewBox="0 0 240 68" role="img" aria-label="Evaluation trace for your reviewed moves"><line x1="0" y1="34" x2="240" y2="34" class="eval-zero"/><polyline points="${points}" class="eval-line"/></svg><h3>Decisions to revisit</h3>${critical.map(item => `<div class="critical-row"><span><b>${esc(item.played)}</b> · ${item.unverified ? "Limited evidence" : item.grade} · −${item.loss.toFixed(1)} pp${item.best ? ` · Preferred ${esc(item.best)}` : ""}</span><span class="critical-actions">${item.bestUci ? `<button class="btn" type="button" data-decision="${this.reviews.indexOf(item)}">Explore</button>` : ""}<button class="btn" type="button" data-practice="${esc(item.fenBefore)}">Practice</button></span></div>`).join("")}</div>`;
+  }
+  private matchMemoryHtml() {
+    if (!this.state.matchMemories.length) return "";
+    const memories = this.state.matchMemories.slice(0, 8).map((memory) => {
+      const summary = summarizeReviews(memory.reviews);
+      return `<div class="memory-row"><span><b>${esc(memory.result)} · ${new Date(memory.date).toLocaleDateString()}</b><small>${memory.reviews.length}/${memory.totalPlayerMoves} moves reviewed · ${memory.complete ? "Complete" : "Partial"} · ${summary.blunders} measured blunder${summary.blunders === 1 ? "" : "s"}</small></span><button type="button" class="btn" data-memory="${esc(memory.id)}">Open review</button></div>`;
+    }).join("");
+    return `<details class="match-memory"><summary>Match memory <span>${this.state.matchMemories.length}</span></summary><p class="helper">Reopen saved comparisons and alternatives locally. Opening a memory never reruns Stockfish.</p>${memories}</details>`;
   }
 
   // Play against the local Stockfish worker.
@@ -808,7 +919,7 @@ export class App {
    <label class="check-line"><input id="coach-toggle" type="checkbox" ${this.coach ? "checked" : ""}> Live coach · experimental search evaluation</label>`;
     const side = this.beginnerGuide() + this.panel(
       "Your table",
-      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}</div><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div class="section-rule"></div><h3>Coach’s observation</h3><p class="coach-box">${esc(this.coachMessage || "After your move, local Stockfish compares your move with its preferred continuation from the same position, under identical search limits. Evaluations are estimates, not explanations of human intent.")}</p>${this.analyzing ? `<p class="coach-box"><span id="analysis-progress">${esc(this.analysisProgress)}</span></p><div class="button-row">${btn("analyze-cancel", "Stop analysis")}</div>` : ""}${this.decisionReview ? this.decisionView ? `<p class="decision-note">Showing the position before ${esc(this.decisionReview.played)}; the arrow marks the preferred ${esc(this.decisionReview.best)}.</p><div class="button-row">${btn("decision-back", "Back to the current position", "primary")}</div>` : `<div class="button-row">${btn("decision-show", `Review decision · see ${esc(this.decisionReview.best)}`)}</div>` : ""}${result && !this.reviews.length && !this.analyzing ? `<div class="button-row">${btn("analyze-game", "Analyze this game")}</div><p class="helper">Runs the same comparison the live coach uses, for every move you played. Nothing leaves this device.</p>` : ""}${this.state.settings.guidance && this.coachLesson ? `<p class="coach-preferred" lang="${esc(languageTags[this.state.settings.language])}"><b>Preferred move, in plain language:</b> ${esc(this.coachLesson)}</p>` : ""}${this.latestMoveLesson()}<div class="section-rule"></div><h3>Move record</h3><div class="move-history">${moveList || '<span class="muted">The first move is yours.</span>'}</div>${result ? `<p class="result-line">Game ended: ${result}</p>` : ""}${this.reviewHtml()}`,
+      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}</div><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div class="section-rule"></div><h3>Coach’s observation</h3><p class="coach-box">${esc(this.coachMessage || "After your move, local Stockfish compares your move with its preferred continuation from the same position, under identical search limits. Evaluations are estimates, not explanations of human intent.")}</p>${this.analyzing ? `<p class="coach-box"><span id="analysis-progress">${esc(this.analysisProgress)}</span></p><div class="button-row">${btn("analyze-cancel", "Stop analysis")}</div>` : ""}${this.decisionHtml()}${result && this.reviews.length < this.game.history.filter((move) => move.before.split(" ")[1] === this.player).length && !this.analyzing ? `<div class="button-row">${btn("analyze-game", this.reviews.length ? "Resume analysis" : "Analyze this game")}</div><p class="helper">Runs the same comparison the live coach uses, for every move you played. Completed moves are kept; nothing leaves this device.</p>` : ""}${this.state.settings.guidance && this.coachLesson ? `<p class="coach-preferred" lang="${esc(languageTags[this.state.settings.language])}"><b>Preferred move, in plain language:</b> ${esc(this.coachLesson)}</p>` : ""}${this.latestMoveLesson()}<div class="section-rule"></div><h3>Move record</h3><div class="move-history">${moveList || '<span class="muted">The first move is yours.</span>'}</div>${result ? `<p class="result-line">Game ended: ${result}</p>` : ""}${this.reviewHtml()}${this.matchMemoryHtml()}`,
       "PRACTICE AGAINST THE ENGINE",
     );
     return this.layout(
@@ -831,6 +942,8 @@ export class App {
     this.orientation = this.player;
     this.gameResult = null;
     this.gameSaved = false;
+    this.currentGameId = null;
+    this.rememberedReview = false;
     this.coachMessage = "";
     this.coachLesson = "";
     this.reviews = [];
@@ -869,16 +982,33 @@ export class App {
       }
     }, 1000);
   }
+  private ensureCurrentGameId() {
+    this.currentGameId ||= crypto.randomUUID();
+    return this.currentGameId;
+  }
+  private persistMatchMemory() {
+    if (!this.gameSaved || !this.currentGameId) return;
+    const saved: SavedGameLike | undefined = this.state.games.find((game) => game.id === this.currentGameId);
+    if (!saved) return;
+    const memory = buildMatchMemory(saved, this.reviews, ENGINE_NAME);
+    const index = this.state.matchMemories.findIndex((item) => item.id === memory.id);
+    if (index >= 0) this.state.matchMemories[index] = memory;
+    else this.state.matchMemories.unshift(memory);
+    this.state.matchMemories.sort((a, b) => b.updatedAt - a.updatedAt);
+    this.state.matchMemories = this.state.matchMemories.slice(0, MAX_MATCH_MEMORIES);
+  }
   private finishGame(text: string) {
     this.stopClock();
     this.status = text;
     this.engine.cancel();
     this.thinking = false;
+    this.rememberedReview = false;
     if (this.gameSaved) return;
     this.gameSaved = true;
     const result = this.gameResult || this.game.result() || "*";
+    const id = this.ensureCurrentGameId();
     this.state.games.unshift({
-      id: crypto.randomUUID(),
+      id,
       date: Date.now(),
       pgn: this.game.pgn(this.gameResult || undefined),
       result,
@@ -887,6 +1017,7 @@ export class App {
       strength: this.playMode === "play" ? this.depth : undefined,
     });
     this.state.games = this.state.games.slice(0, 200);
+    this.persistMatchMemory();
     if (this.playMode === "endgame") {
       // Grade against the drill's stated objective, not just the bare game result.
       const drill = endgames.find((item) => item.id === this.endgameId);
@@ -904,7 +1035,7 @@ export class App {
               ? result === "1/2-1/2"
               : won
         : won;
-      this.recordLearning("endgames", achieved, this.endgameId);
+      this.recordLearning("endgames", achieved ? "independent" : "unsuccessful", this.endgameId, { exerciseId: this.endgameId, positionId: positionIdentity(drill?.fen || this.game.startingFen), reviewKind: "acquisition", transferType: "none", novelty: "familiar", engineVerification: "rules" });
       this.status = `${text} · Objective ${achieved ? "met" : "not met"}: ${drill?.goal || "win the position"}`;
     }
     this.saveSoon();
@@ -918,42 +1049,64 @@ export class App {
    */
   private async gradePlayerMove(before: string, rec: { uci: string; san: string }, afterFen: string, rev: number) {
     const side = before.split(" ")[1] as Color;
-    const best = await this.engine.evaluatePosition(before, 2);
+    const best = await this.engine.evaluatePosition(before, 2, 3);
     if (rev !== this.revision || !best.complete) return null;
     const played = await this.engine.evaluatePosition(afterFen, 2);
     if (rev !== this.revision || !played.complete) return null;
     let winBest = 0;
     let bestScore: Score = played.score;
+    let alternative: Awaited<ReturnType<OfflineEngineAdapter["evaluatePosition"]>> | null = null;
     if (best.bestMove && best.bestMove !== rec.uci) {
       const bestGame = new Chess(before);
       bestGame.move(best.bestMove);
-      const afterBest = await this.engine.evaluatePosition(bestGame.fen(), 2);
-      if (rev !== this.revision || !afterBest.complete) return null;
-      winBest = cpToWinProbability(scoreForSide(afterBest.score, side));
-      bestScore = afterBest.score;
+      alternative = await this.engine.evaluatePosition(bestGame.fen(), 2);
+      if (rev !== this.revision || !alternative.complete) return null;
+      winBest = cpToWinProbability(scoreForSide(alternative.score, side));
+      bestScore = alternative.score;
     } else {
-      // The played move IS the engine's first choice: loss is zero by construction.
       winBest = cpToWinProbability(scoreForSide(played.score, side));
     }
     const winPlayed = cpToWinProbability(scoreForSide(played.score, side));
     const loss = Math.max(0, winBest - winPlayed);
-    const unverified = best.depth < 4 || played.depth < 4;
+    const unverified = !comparableAnalysisSet(alternative ? [best, played, alternative] : [best, played]);
     const entry: ReviewEntry = {
       ply: 0,
       fenBefore: before,
       played: rec.san,
+      playedUci: rec.uci,
       best: best.san,
       bestUci: best.bestMove,
       loss,
       grade: classify(loss),
       whiteCp: played.scoreCp,
       unverified,
+      bestDepth: best.depth,
+      playedDepth: played.depth,
+      alternativeDepth: alternative?.depth,
+      alternatives: alternativesFromAnalysis(best),
     };
     return { entry, bestScore, playedScore: played.score };
   }
-  private captureBlunder(before: string, playedSan: string, bestUci: string) {
-    if (this.state.blunders.some((item) => item.fen === before && !item.starter)) return;
+  private captureBlunder(before: string, playedSan: string, bestUci: string, evidence?: ReviewEntry) {
+    const positionId = positionIdentity(before);
+    const now = Date.now();
+    const gameId = this.ensureCurrentGameId();
+    const occurrence = { timestamp: now, bad: playedSan, gameId, moveNumber: Number(before.split(" ")[5]) || 1, ply: evidence?.ply };
+    const existing = this.state.blunders.find((item) => !item.starter && positionIdentity(item.fen) === positionId);
+    if (existing) {
+      existing.occurrences ||= [];
+      const duplicate = evidence?.ply
+        ? existing.occurrences.some((item) => item.gameId === gameId && item.ply === evidence.ply)
+        : existing.occurrences.some((item) => item.timestamp === now && item.bad === playedSan);
+      if (!duplicate) existing.occurrences.push(occurrence);
+      existing.sourceGameId ||= gameId;
+      if (evidence) existing.evaluation = { depth: evidence.playedDepth || 0, alternativeDepth: evidence.alternativeDepth || evidence.bestDepth || 0, complete: !evidence.unverified };
+      this.expose(before, existing.id, "game");
+      this.saveSoon();
+      return;
+    }
     const bestMove = new Chess(before).move(bestUci);
+    const pieceCount = new Chess(before).board.filter(Boolean).length;
     this.state.blunders.unshift({
       id: crypto.randomUUID(),
       fen: before,
@@ -963,30 +1116,38 @@ export class App {
       starter: false,
       title: "Your game · " + new Date().toLocaleDateString(),
       lesson: explainMove(before, bestMove).reasons.join(" "),
-      timestamp: Date.now(),
+      timestamp: now,
       intervalDays: 0,
-      nextDueTimestamp: Date.now(),
+      nextDueTimestamp: now,
       pattern: classifyPattern(before, bestUci) ?? undefined,
+      sourceGameId: gameId,
+      moveNumber: Number(before.split(" ")[5]) || 1,
+      phase: pieceCount <= 12 ? "endgame" : Number(before.split(" ")[5]) <= 10 ? "opening" : "middlegame",
+      occurrences: [occurrence],
+      evaluation: evidence ? { depth: evidence.playedDepth || 0, alternativeDepth: evidence.alternativeDepth || evidence.bestDepth || 0, complete: !evidence.unverified } : undefined,
     });
-    this.state.blunders = this.state.blunders.slice(0, 500);
+    this.expose(before, this.state.blunders[0].id, "game");
     this.saveSoon();
   }
-  /**
-   * Find a transfer test for a solved pattern: the same verified idea in a
-   * position the learner has not just memorized. Personal games first, then
-   * the authored verified set; nothing is offered without a verified pattern.
-   */
-  private findTransfer(pattern: NonNullable<Blunder["pattern"]>, excludeFen: string): TransferPuzzle | null {
-    const personal = this.state.blunders.find(
-      (item) => !item.starter && item.pattern === pattern && item.fen !== excludeFen,
+  private findTransfer(origin: Blunder): { puzzle: TransferPuzzle; novelty: Novelty; originId: string } | null {
+    if (!origin.pattern) return null;
+    const pattern = origin.pattern;
+    const personal = this.state.blunders
+      .filter((item) => !item.starter && !item.archived && item.pattern === pattern && item.id !== origin.id)
+      .map((item) => ({ id: item.id, pattern, fen: item.fen, best: item.best, title: item.title, lesson: item.lesson || "" }));
+    const selected = selectTransferCandidate(
+      [...personal, ...transferPuzzles.filter((puzzle) => puzzle.pattern === pattern)],
+      origin.fen,
+      this.state.exposures,
+      this.state.exposureTrackingStartedAt,
     );
-    if (personal)
-      return { id: personal.id, pattern, fen: personal.fen, best: personal.best, title: personal.title, lesson: personal.lesson || "" };
-    return transferPuzzles.find((puzzle) => puzzle.pattern === pattern && puzzle.fen !== excludeFen) || null;
+    return selected ? { puzzle: selected.candidate, novelty: selected.novelty, originId: origin.id } : null;
   }
   /** Post-game review for games played with the live coach off: analyze after play, retrieve before reveal. */
   private async analyzeFinishedGame() {
     if (this.analyzing || !this.gameResult && !this.game.result()) return;
+    if (!this.gameSaved) this.finishGame("Game over");
+    this.rememberedReview = false;
     const rev = ++this.revision;
     this.analyzing = true;
     this.render();
@@ -994,24 +1155,32 @@ export class App {
     try {
       for (let i = 0; i < moves.length; i++) {
         if (rev !== this.revision) return;
+        const ply = this.game.history.indexOf(moves[i]) + 1;
+        if (this.reviews.some((review) => review.ply === ply)) continue;
         this.analysisProgress = `Analyzing your move ${i + 1} of ${moves.length}: ${moves[i].san}…`;
         const node = $("analysis-progress");
         if (node) node.textContent = this.analysisProgress;
         const graded = await this.gradePlayerMove(moves[i].before, moves[i], moves[i].after, rev);
         if (rev !== this.revision) return;
         if (graded) {
-          graded.entry.ply = this.game.history.indexOf(moves[i]) + 1;
-          this.reviews.push(graded.entry);
+          graded.entry.ply = ply;
+          this.reviews = [...this.reviews.filter((review) => review.ply !== ply), graded.entry].sort((a, b) => a.ply - b.ply);
           if (!graded.entry.unverified && graded.entry.grade === "Blunder" && graded.entry.bestUci && graded.entry.bestUci !== moves[i].uci)
-            this.captureBlunder(moves[i].before, moves[i].san, graded.entry.bestUci);
+            this.captureBlunder(moves[i].before, moves[i].san, graded.entry.bestUci, graded.entry);
+          this.persistMatchMemory();
+          this.saveSoon();
         }
       }
-      this.coachMessage = `Post-game review complete: ${this.reviews.length} of your moves were compared against the preferred continuation under identical search limits.`;
+      this.coachMessage = this.reviews.length === moves.length
+        ? `Post-game review complete: ${this.reviews.length} of your moves were compared against the preferred continuation under identical search limits.`
+        : `Partial review saved: ${this.reviews.length} of ${moves.length} moves have comparisons.`;
       this.announce(this.coachMessage);
     } catch {
       if (rev === this.revision) this.coachMessage = "Analysis interrupted; any completed comparisons are kept below.";
     } finally {
       if (rev === this.revision) {
+        this.persistMatchMemory();
+        this.saveSoon();
         this.analyzing = false;
         this.analysisProgress = "";
         this.render();
@@ -1036,6 +1205,9 @@ export class App {
       this.announce((e as Error).message);
       return;
     }
+    const exerciseId = this.playMode === "endgame" ? `endgame:${this.endgameId}` : "play:local";
+    this.expose(before, exerciseId, "game");
+    this.expose(this.game.fen(), exerciseId, "game");
     this.lastArrow = null;
     this.coachLesson = "";
     this.decisionReview = null;
@@ -1053,7 +1225,8 @@ export class App {
         if (rev !== this.revision || !graded) return;
         const { entry, bestScore, playedScore } = graded;
         entry.ply = this.game.history.length;
-        this.reviews.push(entry);
+        this.reviews = [...this.reviews.filter((review) => review.ply !== entry.ply), entry].sort((a, b) => a.ply - b.ply);
+        this.rememberedReview = false;
         this.coachMessage = entry.unverified
           ? `Limited evidence: the search stayed shallow, so no confident classification. Stockfish’s first choice was ${entry.best || "none"}; both continuations were compared from your position under identical limits.`
           : `${entry.grade} · estimated −${entry.loss.toFixed(1)} percentage points · ${moveAccuracy(entry.loss).toFixed(0)}% estimated move accuracy. Preferred ${entry.best || "none"} (${scoreText(bestScore, side)}); after ${rec.san}: ${scoreText(playedScore, side)}.`;
@@ -1063,9 +1236,9 @@ export class App {
           this.coachLesson = `${preferred.reading} ${preferred.reasons.join(" ")} ${lessonCopy[language].preferredSuffix}`;
         }
         if (entry.bestUci && entry.bestUci !== rec.uci) {
-          this.decisionReview = { fen: before, uci: entry.bestUci, played: rec.san, best: entry.best || "" };
+          this.decisionReview = { reviewIndex: this.reviews.findIndex((review) => review.ply === entry.ply), lineIndex: 0, step: 0 };
           this.decisionView = false;
-          if (!entry.unverified && entry.grade === "Blunder") this.captureBlunder(before, rec.san, entry.bestUci);
+          if (!entry.unverified && entry.grade === "Blunder") this.captureBlunder(before, rec.san, entry.bestUci, entry);
         }
         this.announce(this.coachMessage);
       } catch (e) {
@@ -1103,6 +1276,7 @@ export class App {
       const move = await this.engine.getBestMove(fen, this.depth);
       if (rev !== this.revision || !move) return;
       const rec = this.game.move(move);
+      this.expose(this.game.fen(), this.playMode === "endgame" ? `endgame:${this.endgameId}` : "play:local", "game");
       this.lastArrow = null;
       this.status = `Engine played ${rec.san}`;
       this.announce(this.status);
@@ -1123,25 +1297,88 @@ export class App {
       this.render();
     }
   }
+  private openMatchMemory(id: string) {
+    const memory = this.state.matchMemories.find((item) => item.id === id);
+    if (!memory) return;
+    this.revision++;
+    this.engine.cancel();
+    this.stopClock();
+    this.playSnapshot = null;
+    this.view = "play";
+    this.playMode = memory.mode || "play";
+    this.game = new Chess().loadPgn(memory.pgn);
+    this.player = memory.playerSide;
+    this.orientation = memory.playerSide;
+    this.gameResult = memory.result === "*" ? this.game.result() : memory.result;
+    this.gameSaved = true;
+    this.currentGameId = memory.id;
+    this.reviews = memory.reviews;
+    this.rememberedReview = memory.reviews.length > 0;
+    this.selectedTime = "zen";
+    this.clocks = [0, 0];
+    this.increment = 0;
+    this.thinking = false;
+    this.analyzing = false;
+    this.analysisProgress = "";
+    this.lastArrow = null;
+    this.decisionReview = null;
+    this.decisionView = false;
+    this.coachLesson = "";
+    this.status = "Remembered match · saved review loaded";
+    this.coachMessage = `Remembered ${memory.complete ? "complete" : "partial"} review · ${memory.reviews.length} of ${memory.totalPlayerMoves} moves. Saved comparisons and alternatives reopened without rerunning Stockfish.`;
+    this.announce(this.coachMessage);
+    this.render();
+    this.savePracticeRecovery();
+  }
   private wirePlay() {
-    const reviewing = this.decisionView && this.decisionReview;
+    const reviewing = Boolean(this.decisionView && this.decisionReview && this.decisionEntry());
+    const entry = this.decisionEntry();
+    const line = this.decisionLine();
+    const nextUci = reviewing && line && this.decisionReview ? line.pvUci[this.decisionReview.step] : undefined;
+    const arrowUci = nextUci || (reviewing && !line ? entry?.bestUci : null);
     this.boardRender(
-      reviewing ? new Chess(this.decisionReview!.fen) : this.game,
+      reviewing ? this.decisionPosition() : this.game,
       !reviewing && !this.thinking && !this.gameResult && this.game.turn === this.player,
       {
         onMove: (uci: string) => this.makePlayMove(uci),
-        arrow: reviewing ? { uci: this.decisionReview!.uci, color: "green" as const } : null,
+        arrow: arrowUci ? { uci: arrowUci, color: "green" as const } : null,
       },
     );
     this.bind("beginner-e4", () => this.makePlayMove("e4"));
     this.bind("decision-show", () => {
       this.decisionView = true;
-      this.announce(`Showing the position before ${this.decisionReview?.played}; the arrow marks the preferred ${this.decisionReview?.best}`);
+      if (this.decisionReview) this.decisionReview.step = 0;
+      this.announce(`Showing alternatives before ${entry?.played || "the played move"}`);
       this.render();
     });
     this.bind("decision-back", () => {
       this.decisionView = false;
       this.announce("Back to the current position");
+      this.render();
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-alternative]").forEach((button) => button.addEventListener("click", () => {
+      if (!this.decisionReview) return;
+      this.decisionReview.lineIndex = Number(button.dataset.alternative);
+      this.decisionReview.step = 0;
+      this.announce(`Candidate ${Number(button.dataset.alternative) + 1} selected`);
+      this.render();
+    }));
+    document.querySelectorAll<HTMLButtonElement>("[data-line-step]").forEach((button) => button.addEventListener("click", () => {
+      if (!this.decisionReview || !line) return;
+      this.decisionReview.step = Math.max(0, Math.min(line.pvUci.length, Number(button.dataset.lineStep)));
+      this.announce(`Line step ${this.decisionReview.step} of ${line.pvUci.length}`);
+      this.render();
+    }));
+    this.bind("line-prev", () => {
+      if (!this.decisionReview) return;
+      this.decisionReview.step = Math.max(0, this.decisionReview.step - 1);
+      this.announce(`Line step ${this.decisionReview.step}`);
+      this.render();
+    });
+    this.bind("line-next", () => {
+      if (!this.decisionReview || !line) return;
+      this.decisionReview.step = Math.min(line.pvUci.length, this.decisionReview.step + 1);
+      this.announce(`Line step ${this.decisionReview.step} of ${line.pvUci.length}`);
       this.render();
     });
     this.bind("analyze-game", () => this.analyzeFinishedGame());
@@ -1150,19 +1387,23 @@ export class App {
       this.engine.cancel();
       this.analyzing = false;
       this.analysisProgress = "";
-      this.coachMessage = "Analysis stopped; completed comparisons are kept below.";
+      this.persistMatchMemory();
+      this.saveSoon();
+      this.coachMessage = "Analysis stopped; completed comparisons are kept below as a partial review.";
       this.render();
     });
     document.querySelectorAll<HTMLElement>("[data-decision]").forEach((node) =>
       node.addEventListener("click", () => {
-        const entry = this.reviews[Number(node.dataset.decision)];
-        if (!entry?.bestUci) return;
-        this.decisionReview = { fen: entry.fenBefore, uci: entry.bestUci, played: entry.played, best: entry.best || "" };
+        const reviewIndex = Number(node.dataset.decision);
+        const selected = this.reviews[reviewIndex];
+        if (!selected?.bestUci) return;
+        this.decisionReview = { reviewIndex, lineIndex: 0, step: 0 };
         this.decisionView = true;
-        this.announce(`Showing the position before ${entry.played}`);
+        this.announce(`Showing alternatives before ${selected.played}`);
         this.render();
       }),
     );
+    document.querySelectorAll<HTMLButtonElement>("[data-memory]").forEach((button) => button.addEventListener("click", () => this.openMatchMemory(button.dataset.memory!)));
     this.onChange("guide-language", (value) => this.setLessonLanguage(value));
     this.onChange("side-choice", (s) => {
       this.player =
@@ -1203,6 +1444,10 @@ export class App {
         if (this.game.turn !== this.player) this.game.undo();
       }
       this.gameResult = null;
+      this.gameSaved = false;
+      this.currentGameId = null;
+      this.rememberedReview = false;
+      this.reviews = this.reviews.filter((review) => review.ply <= this.game.history.length);
       this.lastArrow = null;
       this.decisionReview = null;
       this.decisionView = false;
@@ -1252,6 +1497,8 @@ export class App {
         this.game = game;
         this.gameResult = game.result();
         this.gameSaved = false;
+        this.currentGameId = null;
+        this.rememberedReview = false;
         this.reviews = [];
         this.lastArrow = null;
         this.decisionReview = null;
@@ -1302,6 +1549,8 @@ export class App {
         this.orientation = this.player;
         this.gameResult = null;
         this.gameSaved = false;
+        this.currentGameId = null;
+        this.rememberedReview = false;
         this.selectedTime = "zen";
         this.reviews = [];
         this.lastArrow = null;
@@ -1362,11 +1611,15 @@ export class App {
       line = this.currentOpening();
     this.player = line.side;
     this.lastArrow = null;
+    this.expose(g.fen(), `opening:${line.id}`, this.openingMode === "walk" ? "lesson" : "puzzle");
+    if (this.openingMode === "drill") {
+      const active = this.activeAttempt(`opening:${line.id}`, g.fen());
+      this.openingHints = active.hintLevel;
+      this.openingErrors = active.incorrectAttempts;
+    }
     this.boardRender(
       g,
-      this.openingMode === "drill" &&
-        g.turn === line.side &&
-        this.openingIndex < line.moves.length,
+      this.openingMode === "drill" && g.turn === line.side && this.openingIndex < line.moves.length,
       { blind: "standard", onMove: (uci: string) => this.openingTryMove(uci) },
     );
     this.onChange("opening-select", (v) => {
@@ -1392,8 +1645,6 @@ export class App {
       this.openingMode = "drill";
       this.openingIndex = 0;
       this.openingCorrect = 0;
-      this.openingErrors = 0;
-      this.openingHints = 0;
       this.openingRecorded = false;
       this.openingFeedback = "";
       this.openingLastSan = "";
@@ -1413,6 +1664,9 @@ export class App {
       this.render();
     });
     this.bind("opening-restart", () => {
+      const previous = this.state.activeAttempts[`opening:${line.id}`];
+      const prior = this.openingHints ? "assisted" : this.openingErrors ? "unsuccessful" : undefined;
+      this.activeAttempt(`opening:${line.id}`, new Chess().fen(), true, prior || previous?.priorOutcome);
       this.openingIndex = 0;
       this.openingCorrect = 0;
       this.openingErrors = 0;
@@ -1425,12 +1679,16 @@ export class App {
     });
     this.bind("opening-hint", () => {
       if (this.openingIndex < line.moves.length) {
-        // A revealed answer makes this run assisted, not independent recall.
-        if (this.openingMode === "drill") this.openingHints++;
+        if (this.openingMode === "drill") {
+          const active = this.activeAttempt(`opening:${line.id}`, g.fen());
+          active.hintLevel = 5;
+          active.answerRevealed = true;
+          this.openingHints = active.hintLevel;
+          this.expose(g.fen(), `opening:${line.id}`, "reveal");
+          this.saveSoon();
+        }
         const move = line.moves[this.openingIndex];
-        this.openingFeedback = this.state.settings.guidance
-          ? `Try ${move}. ${line.explanations[this.openingIndex]}`
-          : `Repertoire move: ${move}`;
+        this.openingFeedback = this.state.settings.guidance ? `Try ${move}. ${line.explanations[this.openingIndex]}` : `Repertoire move: ${move}`;
         this.announce(this.openingFeedback);
         this.render();
       }
@@ -1443,6 +1701,7 @@ export class App {
     this.bind("reset-opening", () => {
       if (!this.confirm("Reset mastery progress for this opening?")) return;
       delete this.state.srs[line.id];
+      delete this.state.activeAttempts[`opening:${line.id}`];
       this.saveSoon();
       this.render();
     });
@@ -1480,46 +1739,63 @@ export class App {
     if (this.openingRecorded) return;
     this.openingRecorded = true;
     const line = this.currentOpening();
-    // Three honest outcomes: independent recall advances mastery, assisted
-    // recall schedules an independent retry, and errors lapse the line.
-    const independent = this.openingErrors === 0 && this.openingHints === 0;
-    const assisted = this.openingErrors === 0 && this.openingHints > 0;
+    const active = this.activeAttempt(`opening:${line.id}`);
+    active.incorrectAttempts = this.openingErrors;
+    active.hintLevel = this.openingHints > 0 ? Math.max(1, active.hintLevel) : 0;
+    active.answerRevealed = this.openingHints > 0 || active.answerRevealed;
+    const outcome: AttemptOutcome = this.openingHints > 0 || active.priorOutcome === "assisted" || active.priorOutcome === "revealed"
+      ? "assisted"
+      : this.openingErrors > 0 || active.priorOutcome === "unsuccessful"
+        ? "corrected"
+        : "independent";
     const stat = this.state.srs[line.id] || freshSrs();
-    this.state.srs[line.id] = independent
-      ? review(stat, true)
-      : assisted
-        ? reviewAssisted(stat)
-        : review(stat, false);
-    this.recordLearning("openings", independent, assisted ? line.id + "#assisted" : line.id);
-    this.saveSoon();
-    this.announce(
-      independent
-        ? "Line recalled independently. Mastery advanced; next review scheduled."
-        : assisted
-          ? "Line completed with hints. Assisted recall does not advance mastery; an independent retry is due tomorrow."
-          : "Line completed with errors; review scheduled sooner.",
-    );
+    const kind = memoryReviewKind(stat, active.startedAt);
+    this.state.srs[line.id] = scheduleReview(stat, outcome, active.startedAt);
+    this.completeAttempt(active, "openings", outcome, line.id, {
+      reviewKind: kind,
+      novelty: "exact",
+      transferType: "exact-recall",
+      engineVerification: "stored",
+    });
+    const independentMessage = kind === "reinforcement"
+      ? "Independent completion recorded as same-session reinforcement. The long-term review date is unchanged."
+      : "Line recalled independently. The delayed review schedule advanced.";
+    this.announce(outcome === "independent"
+      ? independentMessage
+      : outcome === "assisted"
+        ? "Line completed with hints. Assisted recall does not advance mastery; an independent retry is due tomorrow."
+        : "Line completed after correction. That is useful practice, but independent recall is still needed before mastery advances.");
   }
   private openingTryMove(uci: string) {
     const line = this.currentOpening(),
       g = this.openingGame();
     if (this.openingIndex >= line.moves.length) return;
+    const active = this.activeAttempt(`opening:${line.id}`, g.fen());
     let san: string;
     try {
       san = g.move(uci).san;
     } catch {
-      this.openingFeedback = "That move is not legal here. Select one of your pieces to see its legal destinations, then try again.";
+      active.invalidAttempts++;
+      this.recordLearning("openings", "invalid", line.id, {
+        id: `attempt:${active.id}:invalid:${active.invalidAttempts}`,
+        sessionId: active.id,
+        exerciseId: active.exerciseId,
+        positionId: active.positionId,
+        startedAt: active.startedAt,
+        engineVerification: "rules",
+      });
+      this.openingFeedback = "That move is not legal here. This is an input error, not evidence of misunderstanding. Select a piece to see its legal destinations.";
       this.announce(this.openingFeedback);
       this.render();
       return;
     }
     const playedIndex = this.openingIndex;
-    const accepted = [
-      line.moves[playedIndex],
-      ...(line.alternatives?.[playedIndex] || []),
-    ].some((s) => s.replace(/[+#]$/, "") === san.replace(/[+#]$/, ""));
+    const accepted = [line.moves[playedIndex], ...(line.alternatives?.[playedIndex] || [])]
+      .some((s) => s.replace(/[+#]$/, "") === san.replace(/[+#]$/, ""));
     if (!accepted) {
       this.openingErrors++;
+      active.incorrectAttempts = this.openingErrors;
+      this.saveSoon();
       this.openingFeedback = `${san} is legal, but it is outside this authored memory line. That does not make it a bad move. Try again, or choose Reveal & explain.`;
       this.announce(this.openingFeedback);
       this.render();
@@ -1598,7 +1874,7 @@ export class App {
       );
       side = this.panel(
         "Visualize the sequence",
-        `<div class="field-row"><label for="calculation-select">Scenario</label><select id="calculation-select">${calculations.map((p, i) => `<option value="${p.id}" ${c.id === p.id ? "selected" : ""}>${i + 1}. ${esc(p.intro)}</option>`).join("")}</select></div><p>Keep the visible board unchanged while imagining these moves:</p><div class="sequence-pill">${esc(c.sequence.join(" · "))}</div><p>From the resulting <b>imagined</b> position, enter the continuation in SAN or UCI.</p><form id="calculation-form" class="inline-form"><input id="calculation-answer" aria-label="Imagined continuation move" placeholder="e.g. Bc5" autocomplete="off"><button type="submit" class="btn primary">Check</button></form><p class="coach-box">${esc(this.calculationFeedback || "Do not move the displayed pieces until you have answered.")}</p><div class="button-row">${btn("calculation-show", "Reveal position")}${btn("calculation-next", "Next sequence")}</div>`,
+        `<div class="field-row"><label for="calculation-select">Scenario</label><select id="calculation-select">${calculations.map((p, i) => `<option value="${p.id}" ${c.id === p.id ? "selected" : ""}>${i + 1}. ${esc(p.intro)}</option>`).join("")}</select></div><p>Keep the visible board unchanged while imagining these moves:</p><div class="sequence-pill">${esc(c.sequence.join(" · "))}</div><p>From the resulting <b>imagined</b> position, enter the continuation in SAN or UCI.</p><form id="calculation-form" class="inline-form"><input id="calculation-answer" aria-label="Imagined continuation move" placeholder="e.g. Bc5" autocomplete="off" ${this.calculationCompleted ? "disabled" : ""}><button type="submit" class="btn primary" ${this.calculationCompleted ? "disabled" : ""}>Check</button></form><p class="coach-box">${esc(this.calculationFeedback || "Do not move the displayed pieces until you have answered.")}</p><div class="button-row">${btn("calculation-show", "Reveal position", "", this.calculationCompleted || this.calculationRevealed || (this.state.activeAttempts[`calculation:${c.id}`]?.hintLevel || 0) > 0)}${btn("calculation-next", "Next sequence", this.calculationCompleted ? "primary" : "")}</div><p class="helper">Revealing the imagined position is assistance. It remains attached to this attempt after navigation or reload.</p>`,
         "3–5 PLY CALCULATION",
       );
     }
@@ -1660,7 +1936,8 @@ export class App {
           coords: this.state.settings.coords,
           onSquare: (square: string) => {
             if (!this.sprintStarted) return;
-            this.elapsedTargetMs += performance.now() - this.targetStarted;
+            const responseTime = Math.max(0, Math.round(performance.now() - this.targetStarted));
+            this.elapsedTargetMs += responseTime;
             this.sprintCount++;
             if (square === this.sprintTarget) {
               this.sprintCorrect++;
@@ -1669,7 +1946,7 @@ export class App {
               this.announce(
                 "You selected " + square + "; target was " + this.sprintTarget,
               );
-            this.recordLearning("visualization", square === this.sprintTarget, `coordinate:${this.sprintTarget}`);
+            this.recordLearning("visualization", square === this.sprintTarget ? "independent" : "unsuccessful", `coordinate:${this.sprintTarget}`, { responseTimeMs: responseTime, exerciseId: `coordinate:${this.sprintOrientation}`, engineVerification: "rules" });
             this.sprintTarget = this.nextSquare();
             this.sprintOrientation = this.sprintCount % 2 === 0 ? "w" : "b";
             this.targetStarted = performance.now();
@@ -1741,7 +2018,7 @@ export class App {
           ? "Exact shortest route. Well calculated."
           : `Not the shortest valid route. One answer: ${shortest.join(" → ")} (${shortest.length - 1} moves).`;
         if (correct) this.state.stats.knightSolved++;
-        this.recordLearning("visualization", correct, `knight:${this.knightFrom}-${this.knightTo}`);
+        this.recordLearning("visualization", correct ? "independent" : "unsuccessful", `knight:${this.knightFrom}-${this.knightTo}`);
         this.saveSoon();
         this.announce(this.knightResult);
         this.render();
@@ -1757,10 +2034,13 @@ export class App {
       });
     } else {
       const c = calculations.find((p) => p.id === this.calculationId)!;
-      let game = calculationStart(c);
-      if (this.calculationRevealed) {
-        for (const move of c.sequence) game.move(move);
-      }
+      const start = calculationStart(c);
+      const imagined = calculationStart(c);
+      for (const move of c.sequence) imagined.move(move);
+      const active = this.calculationCompleted ? null : this.activeAttempt(`calculation:${c.id}`, imagined.fen());
+      this.calculationRevealed = this.calculationRevealed || (active?.hintLevel || 0) > 0;
+      this.expose(start.fen(), `calculation:${c.id}`, "lesson");
+      const game = this.calculationRevealed ? imagined : start;
       const el = $("board-mount");
       if (el) {
         this.board = new BoardView(el);
@@ -1774,37 +2054,48 @@ export class App {
         this.calculationId = v;
         this.calculationFeedback = "";
         this.calculationRevealed = false;
+        this.calculationCompleted = false;
         this.render();
       });
       $("calculation-form")?.addEventListener("submit", (e) => {
         e.preventDefault();
-        const answer = (
-            $("calculation-answer") as HTMLInputElement
-          ).value.trim(),
-          sim = calculationStart(c);
-        let correct = false;
-        for (const move of c.sequence) sim.move(move);
+        if (!active || this.calculationCompleted) return;
+        const answer = ($("calculation-answer") as HTMLInputElement).value.trim();
+        const sim = new Chess(imagined.fen());
         try {
           const got = sim.move(answer).san;
-          const expected = new Chess(sim.history.at(-1)!.before).move(
-            c.answer,
-          ).san;
-          if (got.replace(/[+#]$/, "") === expected.replace(/[+#]$/, "")) {
-            correct = true;
-            this.calculationFeedback = `Correct continuation: ${expected}.${this.state.settings.guidance ? " " + c.explanation : ""}`;
-            this.state.stats.calcSolved++;
-          } else
+          const expected = new Chess(imagined.fen()).move(c.answer).san;
+          const correct = got.replace(/[+#]$/, "") === expected.replace(/[+#]$/, "");
+          this.expose(imagined.fen(), `calculation:${c.id}`, "puzzle");
+          let outcome: AttemptOutcome;
+          if (correct) {
+            outcome = active.hintLevel > 0 || active.priorOutcome === "assisted" || active.priorOutcome === "revealed"
+              ? "assisted"
+              : active.priorOutcome === "unsuccessful" ? "corrected" : "independent";
+            if (outcome === "independent") this.state.stats.calcSolved++;
+            this.calculationFeedback = `Correct continuation: ${expected}.${this.state.settings.guidance ? " " + c.explanation : ""}${outcome === "independent" ? "" : ` ${outcomeLabel(outcome)} completion recorded; independent evidence is kept separate.`}`;
+          } else {
+            active.incorrectAttempts++;
+            outcome = "unsuccessful";
             this.calculationFeedback = `${got} is legal, but the authored continuation is ${expected}. This is opening recall, not a proved winning tactic.${this.state.settings.guidance ? " " + c.explanation : ""}`;
+          }
+          this.calculationCompleted = true;
+          this.completeAttempt(active, "calculation", outcome, c.id, { reviewKind: "acquisition", novelty: "exact", transferType: "none", engineVerification: "stored" });
         } catch {
-          this.calculationFeedback =
-            "That move is not legal in the imagined position. Recalculate the sequence.";
+          active.invalidAttempts++;
+          this.recordLearning("calculation", "invalid", c.id, { id: `attempt:${active.id}:invalid:${active.invalidAttempts}`, sessionId: active.id, exerciseId: active.exerciseId, positionId: active.positionId, startedAt: active.startedAt, engineVerification: "rules" });
+          this.calculationFeedback = "That move is not legal in the imagined position. This input error is not evidence of misunderstanding; recalculate the sequence.";
         }
-        this.recordLearning("calculation", correct, c.id);
         this.announce(this.calculationFeedback);
         this.render();
       });
       this.bind("calculation-show", () => {
+        if (!active || this.calculationCompleted) return;
         this.calculationRevealed = true;
+        active.hintLevel = Math.max(1, active.hintLevel);
+        this.expose(imagined.fen(), `calculation:${c.id}`, "reveal");
+        this.saveSoon();
+        this.announce("Imagined position revealed; this attempt will be recorded as assisted if solved.");
         this.render();
       });
       this.bind("calculation-next", () => {
@@ -1814,6 +2105,7 @@ export class App {
         this.calculationId = calculations[(index + 1) % calculations.length].id;
         this.calculationFeedback = "";
         this.calculationRevealed = false;
+        this.calculationCompleted = false;
         this.render();
       });
     }
@@ -1823,7 +2115,7 @@ export class App {
     this.state.stats.colorAttempts++;
     if (correct) this.state.stats.colorCorrect++;
     this.colorResult = `${correct ? "Correct." : "Not quite."} ${this.colorTarget} is ${squareIsLight(this.colorTarget) ? "light" : "dark"}. Each step along a rank or file flips parity.`;
-    this.recordLearning("visualization", correct, `color:${this.colorTarget}`);
+    this.recordLearning("visualization", correct ? "independent" : "unsuccessful", `color:${this.colorTarget}`);
     this.announce(this.colorResult);
     this.saveSoon();
     this.render();
@@ -1856,6 +2148,7 @@ export class App {
     const game = this.playMode === "endgame" ? this.game : new Chess(e.fen);
     this.player = e.side;
     this.lastArrow = null;
+    this.expose(game.fen(), `endgame:${e.id}`, this.playMode === "endgame" ? "game" : "lesson");
     this.boardRender(
       game,
       this.playMode === "endgame" &&
@@ -1877,6 +2170,11 @@ export class App {
       this.playMode = "endgame";
       this.gameResult = null;
       this.gameSaved = false;
+      this.currentGameId = null;
+      this.rememberedReview = false;
+      this.reviews = [];
+      this.decisionReview = null;
+      this.decisionView = false;
       this.status = "Endgame practice started";
       this.selectedTime = "zen";
       this.coach = false;
@@ -1886,6 +2184,11 @@ export class App {
       this.game = new Chess(e.fen);
       this.gameResult = null;
       this.gameSaved = false;
+      this.currentGameId = null;
+      this.rememberedReview = false;
+      this.reviews = [];
+      this.decisionReview = null;
+      this.decisionView = false;
       this.engine.cancel();
       this.thinking = false;
       this.render();
@@ -1905,7 +2208,7 @@ export class App {
     fen: string,
     best: string,
     attempt: string,
-  ): Promise<{ mode: "exact" | "mate" | "equivalent" | "wrong" | "unverified" | "illegal"; san?: string }> {
+  ): Promise<{ mode: "exact" | "mate" | "equivalent" | "wrong" | "unverified" | "illegal"; san?: string; verification?: "rules" | "stockfish" }> {
     const test = new Chess(fen);
     let got;
     try {
@@ -1916,74 +2219,110 @@ export class App {
     if (got.san.replace(/[+#]$/, "") === best.replace(/[+#]$/, "")) return { mode: "exact", san: got.san };
     const outcome = test.result();
     if (outcome && outcome !== "1/2-1/2") return { mode: "mate", san: got.san };
+    const bestGame = new Chess(fen);
+    bestGame.move(best);
+    const bestOutcome = bestGame.result();
+    if (bestOutcome && bestOutcome !== "1/2-1/2") return { mode: "wrong", san: got.san, verification: "rules" };
     try {
       const mover = fen.split(" ")[1] as Color;
-      const bestGame = new Chess(fen);
-      bestGame.move(best);
       const rev = this.revision;
-      const afterBest = await this.engine.evaluatePosition(bestGame.fen(), 2);
+      const afterBest = await this.engine.evaluatePosition(bestGame.fen(), 4);
       if (rev !== this.revision) return { mode: "unverified" };
-      const afterGot = await this.engine.evaluatePosition(test.fen(), 2);
-      if (rev !== this.revision) return { mode: "unverified" };
+      const afterGot = await this.engine.evaluatePosition(test.fen(), 4);
+      if (rev !== this.revision || !comparableAnalysisSet([afterBest, afterGot])) return { mode: "unverified", san: got.san };
       const winBest = cpToWinProbability(scoreForSide(afterBest.score, mover));
       const winGot = cpToWinProbability(scoreForSide(afterGot.score, mover));
-      return { mode: winGot >= winBest - 3 ? "equivalent" : "wrong", san: got.san };
+      return { mode: winGot >= winBest - 3 ? "equivalent" : "wrong", san: got.san, verification: "stockfish" };
     } catch {
       return { mode: "unverified" };
     }
   }
+  private scheduleBlunder(blunder: Blunder, outcome: "independent" | "corrected" | "assisted" | "unsuccessful", startedAt: number) {
+    const previous: SRS = {
+      ...freshSrs(),
+      attempts: blunder.solved + (blunder.lastReviewedAt === undefined ? 0 : 1),
+      correctCount: blunder.solved,
+      intervalDays: blunder.intervalDays || 0,
+      nextDueTimestamp: blunder.nextDueTimestamp ?? 0,
+      lastReviewedAt: blunder.lastReviewedAt,
+      relearning: blunder.relearning,
+    };
+    const kind = memoryReviewKind(previous, startedAt);
+    const next = scheduleReview(previous, outcome, startedAt);
+    blunder.intervalDays = next.intervalDays;
+    blunder.nextDueTimestamp = next.nextDueTimestamp;
+    blunder.lastReviewedAt = next.lastReviewedAt;
+    blunder.relearning = next.relearning;
+    this.blunderFilter = "all";
+    if (outcome === "independent") blunder.solved++;
+    return kind;
+  }
+  private visibleBlunders() {
+    const now = Date.now();
+    const available = (item: Blunder) => item.deferredUntil === undefined || item.deferredUntil <= now;
+    return this.state.blunders.filter((item) => {
+      if (this.blunderFilter === "archived") return item.archived === true;
+      if (item.archived) return false;
+      if (this.blunderFilter === "all") return true;
+      if (this.blunderFilter === "due") return available(item) && (item.nextDueTimestamp === undefined || item.nextDueTimestamp <= now);
+      if (this.blunderFilter === "new") return item.solved === 0 && !item.relearning;
+      if (this.blunderFilter === "relearning") return item.relearning === true;
+      if (this.blunderFilter === "transfer") return item.needsTransfer === true;
+      return (item.intervalDays || 0) >= 7 && !item.relearning;
+    });
+  }
+  private blunderHintText(blunder: Blunder, level: number) {
+    const move = new Chess(blunder.fen).move(blunder.best);
+    return [
+      "Think before moving. The board also accepts a tap or drag.",
+      "Observe first: what is threatened, what is loose, and which forcing candidates deserve attention?",
+      `Ask a concrete question: can you verify a ${blunder.pattern ? patternLabels[blunder.pattern] : "check, capture, or immediate threat"} here?`,
+      `A relevant destination is highlighted: ${move.uci.slice(2, 4)}. Which piece could use it?`,
+      `The relevant piece begins on ${move.uci.slice(0, 2)}. Choose its destination.`,
+      `The move is ${blunder.best}. Read the concrete lesson, then repair the position.`,
+    ][Math.max(0, Math.min(5, level))];
+  }
   private blundersHtml() {
     if (this.transfer) {
       const t = this.transfer;
+      const noveltyText = t.novelty === "new"
+        ? "No exposure to this position exists in your observed local history. An independent solve can count as transfer."
+        : t.novelty === "unestablished"
+          ? "Novelty is unestablished because earlier exposure history is incomplete. This attempt will not be presented as proven transfer."
+          : "No observed-new position is available. This is familiar practice, not a new-position transfer measurement.";
       const side = this.panel(
-        "Transfer test",
-        `<p>You repaired the <b>${esc(patternLabels[t.puzzle.pattern])}</b> pattern. Recognition is not yet understanding: here is a <b>new position</b> carrying the same idea. Solve it without help to show transfer.</p><form id="transfer-move-form" class="inline-form"><input id="transfer-move" aria-label="Answer the transfer puzzle" placeholder="Best move, SAN or UCI" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" type="submit">Check</button></form><p class="helper">${esc(t.feedback || "The board also accepts a tap or drag.")}</p>${t.showLesson ? this.moveLesson(t.puzzle.fen, t.puzzle.best, t.puzzle.lesson) : ""}<div class="button-row">${btn("transfer-hint", "Reveal & explain")}${btn("transfer-exit", "Back to Blunder Bank")}</div>`,
-        "SAME IDEA · NEW POSITION",
+        t.novelty === "new" ? "Transfer test" : "Pattern practice",
+        `<p>${esc(noveltyText)}</p><form id="transfer-move-form" class="inline-form"><input id="transfer-move" aria-label="Answer the transfer puzzle" placeholder="Best move, SAN or UCI" autocomplete="off" autocapitalize="off" spellcheck="false" ${t.completed ? "disabled" : ""}><button class="btn primary" type="submit" ${t.completed ? "disabled" : ""}>Check</button></form><p class="helper">${esc(t.feedback || "The board also accepts a tap or drag.")}</p>${t.showLesson ? this.moveLesson(t.puzzle.fen, t.puzzle.best, t.puzzle.lesson) : ""}<div class="button-row">${t.completed ? btn("transfer-retry", "Try again", "primary") : btn("transfer-hint", "Reveal & explain")}${btn("transfer-exit", "Back to Blunder Bank")}</div>`,
+        t.novelty === "new" ? "SAME IDEA · OBSERVED-NEW POSITION" : "SAME IDEA · FAMILIAR PRACTICE",
       );
       return this.layout(
-        "Transfer Test",
+        t.novelty === "new" ? "Transfer Test" : "Pattern Practice",
         "05 / BLUNDERS",
-        "Solving an unseen position is stronger evidence than repeating a remembered one.",
-        this.boardShell(`<span>TRANSFER · ${esc(patternLabels[t.puzzle.pattern]).toUpperCase()}</span><span>${esc(t.puzzle.title)}</span>`),
+        "Recognition, retention, and transfer are different kinds of evidence.",
+        this.boardShell(`<span>${esc(patternLabels[t.puzzle.pattern]).toUpperCase()}</span><span>${esc(t.puzzle.title)}</span>`),
         side,
-        "Transfer puzzles are verified from the rules at startup; unverifiable claims are never presented as patterns.",
+        "Position identity retains side to move, castling, and en passant. A different exercise ID never proves novelty.",
       );
     }
-    const b =
-      this.state.blunders.find((p) => p.id === this.blunderId) ||
-      this.state.blunders[0];
-    if (!b)
-      return this.layout(
-        "Blunder Bank",
-        "05 / BLUNDERS",
-        "Review your mistakes.",
-        "",
-        this.panel(
-          "No records",
-          `<p>Make and analyze moves in Play to collect new challenges.</p>`,
-        ),
-      );
-    const list = this.state.blunders
-      .map(
-        (p) =>
-          `<button class="bank-item ${p.id === b.id ? "chosen" : ""}" data-blunder="${p.id}"><span>${esc(p.title)}${p.starter ? " · starter" : ""}${p.nextDueTimestamp !== undefined && p.nextDueTimestamp <= Date.now() ? '<span class="due-badge">Due</span>' : ""}</span><small>${p.solved} solved</small></button>`,
-      )
-      .join("");
+    const visible = this.visibleBlunders();
+    const b = visible.find((item) => item.id === this.blunderId) || visible[0];
+    const filters = (["due", "new", "relearning", "transfer", "retained", "all", "archived"] as const)
+      .map((id) => `<button type="button" data-bank-filter="${id}" class="subtab ${id === this.blunderFilter ? "active" : ""}">${{ due: "Due now", new: "New", relearning: "Relearning", transfer: "Needs transfer", retained: "Retained", all: "All", archived: "Archived" }[id]}</button>`).join("");
+    if (!b) return this.layout("Blunder Bank", "05 / BLUNDERS", "A learning laboratory, not a mistake scoreboard.", "", this.panel("No positions in this view", `<div class="subtabs bank-filters">${filters}</div><p>Choose another view, or analyze a practice game to collect a teachable decision.</p>`));
+    const active = this.state.activeAttempts[`blunder:${b.id}`];
+    const hintLevel = active?.hintLevel || 0;
+    const completed = this.blunderCompletion !== null;
+    const showLesson = this.blunderShowLesson || hintLevel >= 5 || (completed && successfulOutcome(this.blunderCompletion!.outcome));
+    const hintLabel = hintLevel >= 4 ? "Reveal & explain" : `Hint ${hintLevel + 1} of 5`;
+    const list = visible.map((item) => `<button class="bank-item ${item.id === b.id ? "chosen" : ""}" data-blunder="${item.id}"><span>${esc(item.title)}${item.starter ? " · starter" : ""}${item.nextDueTimestamp !== undefined && item.nextDueTimestamp <= Date.now() ? '<span class="due-badge">Due</span>' : ""}</span><small>${item.relearning ? "Relearning" : item.solved ? `${item.solved} independent` : "New"}${item.occurrences?.length ? ` · ${item.occurrences.length} occurrence${item.occurrences.length === 1 ? "" : "s"}` : ""}</small></button>`).join("");
+    const offer = this.transferOffer;
+    const offerText = offer?.novelty === "new" ? "An observed-new position is ready." : offer?.novelty === "unestablished" ? "A candidate is ready, but its novelty is unestablished." : "Only familiar practice is available; it will not count as new-position transfer.";
     const side = this.panel(
-      "Repair the pattern",
-      `<p>${b.starter ? "This is a practice pattern, not one of your mistakes. Find checkmate in one move." : "This position came from your game. Look for a stronger continuation, without rushing."}</p><p class="coach-box">${b.starter ? "In the played example" : "In your game"}, the move was <b>${esc(b.bad)}</b>. Look for checks, captures, and immediate threats. You can reveal the answer and its lesson whenever you are ready.</p><form id="blunder-move-form" class="inline-form"><input id="blunder-move" aria-label="Answer the blunder puzzle" placeholder="Best move, SAN or UCI"><button class="btn primary" type="submit">Check</button></form><p class="helper">${esc(this.blunderFeedback || "Think before moving. The board also accepts a tap or drag.")}</p>${this.blunderShowLesson ? this.moveLesson(b.fen, b.best, this.blunderLesson(b)) : ""}<div class="button-row">${btn("blunder-hint", "Reveal & explain")}${btn("blunder-delete", "Delete record")}</div>${this.transferOffer ? `<div class="section-rule"></div><p class="decision-note">Pattern repaired independently. Stronger evidence comes next: solve the same <b>${esc(patternLabels[this.transferOffer.pattern])}</b> idea in a position you have never seen.</p><div class="button-row">${btn("transfer-start", "Start transfer test", "primary")}</div>` : ""}<div class="section-rule"></div><h3>Review queue · ${this.state.blunders.length}</h3><div class="bank-list">${list}</div>`,
+      "Observe → repair → understand",
+      `<div class="repair-steps" aria-label="Repair progress"><span class="current">Observe</span><span>Attempt</span><span>Understand</span><span>Transfer</span></div><p>${b.starter ? "This is a practice pattern, not one of your mistakes. Find checkmate in one move." : "This position came from your game. Look for a stronger continuation, without rushing."}</p><p class="coach-box">${b.starter ? "In the played example" : "In your game"}, the move was <b>${esc(b.bad)}</b>. Your first response is evidence; later comparison and retries do not rewrite it.</p><form id="blunder-move-form" class="inline-form"><input id="blunder-move" aria-label="Answer the blunder puzzle" placeholder="Best move, SAN or UCI" ${completed ? "disabled" : ""}><button class="btn primary" type="submit" ${completed ? "disabled" : ""}>Check</button></form><p class="helper">${esc(this.blunderFeedback || this.blunderHintText(b, hintLevel))}</p>${showLesson ? this.moveLesson(b.fen, b.best, this.blunderLesson(b)) : ""}<div class="button-row">${completed ? btn("blunder-retry", "Retry from the original position", "primary") : btn("blunder-hint", hintLabel)}${b.archived ? btn("blunder-restore", "Restore") : btn("blunder-archive", "Archive")}${btn("blunder-defer", "Defer 3 days")}${btn("blunder-delete", "Delete record")}</div>${offer ? `<div class="section-rule"></div><p class="decision-note">${esc(offerText)}</p><div class="button-row">${btn("transfer-start", offer.novelty === "new" ? "Start transfer test" : "Practice the pattern", "primary")}</div>` : ""}<div class="section-rule"></div><div class="subtabs bank-filters">${filters}</div><div class="button-row">${btn("blunder-recommended", "Recommended review", "primary")}</div><h3>Positions · ${visible.length}</h3><div class="bank-list">${list}</div>`,
       "PATTERNS, NOT PUNISHMENT",
     );
-    return this.layout(
-      "Blunder Bank",
-      "05 / BLUNDERS",
-      "Revisit mistakes until the better idea becomes instinctive.",
-      this.boardShell(
-        `<span>${b.starter ? "STARTER EXAMPLE" : "FROM YOUR GAMES"}</span><span>${esc(b.title)}</span>`,
-      ),
-      side,
-      "Starter examples are synthetic mate-in-one oversights, not authentic personal game blunders.",
-    );
+    return this.layout("Blunder Bank", "05 / BLUNDERS", "Turn a verified decision into durable understanding.", this.boardShell(`<span>${b.starter ? "STARTER EXAMPLE" : "FROM YOUR GAMES"}</span><span>${esc(b.title)}</span>`), side, "Hints and answer exposure remain attached to the attempt, including after navigation or reload.");
   }
   private wireBlunders() {
     if (this.transfer) {
@@ -1991,31 +2330,41 @@ export class App {
       const game = new Chess(t.puzzle.fen);
       this.player = game.turn;
       this.lastArrow = null;
-      const solveTransfer = async (attempt: string) => {
-        if (this.blunderBusy) return;
+      const active = this.activeAttempt(`transfer:${t.puzzle.id}`, game.fen());
+      t.hinted = t.hinted || active.answerRevealed;
+      t.showLesson = t.showLesson || active.answerRevealed;
+      const solveTransfer = async (answer: string) => {
+        if (this.blunderBusy || t.completed) return;
         this.blunderBusy = true;
         try {
-          t.showLesson = false;
-          const verdict = await this.verifyTacticalAnswer(t.puzzle.fen, t.puzzle.best, attempt);
+          const verdict = await this.verifyTacticalAnswer(t.puzzle.fen, t.puzzle.best, answer);
+          if (this.transfer !== t || this.view !== "blunders") return;
           if (verdict.mode === "illegal") {
-            t.feedback = "That move is illegal in this position.";
-          } else if (verdict.mode === "wrong" || verdict.mode === "unverified") {
-            t.feedback = verdict.mode === "unverified"
-              ? `${verdict.san} is legal, but only the stored continuation ${t.puzzle.best} can be checked without the engine.`
-              : `${verdict.san} is legal, but the ${patternLabels[t.puzzle.pattern]} idea is still here. Look again.`;
-            this.recordLearning("tactics", false, `transfer:${t.puzzle.pattern}`);
+            active.invalidAttempts++;
+            this.recordLearning("tactics", "invalid", `transfer:${t.puzzle.id}`, { id: `attempt:${active.id}:invalid:${active.invalidAttempts}`, sessionId: active.id, exerciseId: active.exerciseId, positionId: active.positionId, engineVerification: "rules" });
+            t.feedback = "That move is illegal here. This input error is not counted as a chess misunderstanding.";
           } else {
-            const independent = !t.hinted;
-            t.showLesson = true;
-            t.feedback = (verdict.mode === "exact"
-              ? `Transfer confirmed: ${t.puzzle.best}.`
-              : verdict.mode === "mate"
-                ? `Verified by the rules: ${verdict.san} also delivers checkmate.`
-                : `Verified equivalent: ${verdict.san} holds under identical search limits.`) +
-              (independent
-                ? " You recognized the idea in a position you had never seen—the strongest evidence of learning this dojo measures."
-                : " Solved with a hint; a later independent transfer attempt will count for more.");
-            this.recordLearning("tactics", independent, `transfer:${t.puzzle.pattern}${independent ? "" : "#assisted"}`);
+            const success = verdict.mode === "exact" || verdict.mode === "mate" || verdict.mode === "equivalent";
+            const outcome: AttemptOutcome = verdict.mode === "unverified" ? "unverified" : verdict.mode === "wrong" ? "unsuccessful" : active.answerRevealed || active.priorOutcome === "assisted" || active.priorOutcome === "revealed" ? "assisted" : active.incorrectAttempts || active.priorOutcome === "unsuccessful" ? "corrected" : "independent";
+            t.completed = true;
+            const verification: VerificationStatus = verdict.mode === "mate" ? "rules" : verdict.mode === "equivalent" ? "stockfish" : verdict.mode === "wrong" ? verdict.verification || "stockfish" : verdict.mode === "unverified" ? "unverified" : "stored";
+            this.completeAttempt(active, "tactics", outcome, `transfer:${t.puzzle.id}`, {
+              reviewKind: "transfer",
+              novelty: t.novelty,
+              transferType: t.novelty === "new" ? "cued-transfer" : t.novelty === "unestablished" ? "cued-transfer" : "familiar-practice",
+              sourceExerciseId: t.originId,
+              engineVerification: verification,
+            });
+            if (success && outcome === "independent" && t.novelty === "new") {
+              const origin = this.state.blunders.find((item) => item.id === t.originId);
+              if (origin) origin.needsTransfer = false;
+            }
+            t.showLesson = success || t.showLesson;
+            t.feedback = outcome === "unverified"
+              ? `${verdict.san} is legal, but comparable engine evidence is unavailable. It has not been marked wrong.`
+              : success
+                ? `${verdict.mode === "mate" ? `Verified by the rules: ${verdict.san} also delivers checkmate.` : verdict.mode === "equivalent" ? `Verified equivalent: ${verdict.san} holds under comparable search limits.` : `Correct: ${t.puzzle.best}.`} ${outcome === "independent" && t.novelty === "new" ? "Independent transfer is confirmed in this observed-new position." : outcome === "independent" && t.novelty === "unestablished" ? "Solved independently; novelty remains unestablished, so this is not claimed as proven transfer." : outcome === "independent" ? "Independent familiar-position practice recorded; this is not a new-position transfer measurement." : `${outcomeLabel(outcome)} practice is recorded separately from independent transfer.`}`
+                : `${verdict.san} is legal, but the verified idea is still available. Your first response is recorded; retry without erasing it.`;
             this.saveSoon();
           }
           this.announce(t.feedback);
@@ -2024,15 +2373,27 @@ export class App {
           this.blunderBusy = false;
         }
       };
-      this.boardRender(game, true, { blind: "standard", onMove: (uci: string) => void solveTransfer(uci) });
+      this.boardRender(game, !t.completed, { blind: "standard", onMove: (uci: string) => void solveTransfer(uci) });
       $("transfer-move-form")?.addEventListener("submit", (event) => {
         event.preventDefault();
         void solveTransfer(($("transfer-move") as HTMLInputElement).value);
       });
       this.bind("transfer-hint", () => {
+        active.hintLevel = 5;
+        active.answerRevealed = true;
         t.hinted = true;
         t.showLesson = true;
-        t.feedback = `The move is ${t.puzzle.best}. Read the idea below; an independent attempt counts for more.`;
+        t.feedback = `The move is ${t.puzzle.best}. This answer exposure remains attached to the attempt.`;
+        this.expose(t.puzzle.fen, `transfer:${t.puzzle.id}`, "reveal");
+        this.saveSoon();
+        this.render();
+      });
+      this.bind("transfer-retry", () => {
+        this.activeAttempt(`transfer:${t.puzzle.id}`, game.fen(), true, "unsuccessful");
+        t.completed = false;
+        t.novelty = "exact";
+        t.feedback = "Same-position retry: useful repair, no longer a new-position transfer test.";
+        t.showLesson = false;
         this.render();
       });
       this.bind("transfer-exit", () => {
@@ -2041,102 +2402,160 @@ export class App {
       });
       return;
     }
-    const b =
-      this.state.blunders.find((p) => p.id === this.blunderId) ||
-      this.state.blunders[0];
-    if (!b) return;
+    const visible = this.visibleBlunders();
+    const b = visible.find((item) => item.id === this.blunderId) || visible[0];
+    if (!b) {
+      document.querySelectorAll<HTMLButtonElement>("[data-bank-filter]").forEach((button) => button.addEventListener("click", () => {
+        this.blunderFilter = button.dataset.bankFilter as typeof this.blunderFilter;
+        this.render();
+      }));
+      return;
+    }
     const game = new Chess(b.fen);
     this.player = game.turn;
     this.lastArrow = null;
-    const solve = async (attempt: string) => {
-      if (this.blunderBusy) return;
+    const active = this.blunderCompletion ? this.state.activeAttempts[`blunder:${b.id}`] : this.activeAttempt(`blunder:${b.id}`, game.fen());
+    this.expose(b.fen, `blunder:${b.id}`, "puzzle");
+    const bestMove = new Chess(b.fen).move(b.best);
+    const hintLevel = active?.hintLevel || 0;
+    const highlights = hintLevel === 3 ? [bestMove.uci.slice(2, 4)] : hintLevel === 4 ? [bestMove.uci.slice(0, 2)] : [];
+    const solve = async (answer: string) => {
+      if (this.blunderBusy || this.blunderCompletion || !active) return;
       this.blunderBusy = true;
-      this.blunderShowLesson = false;
       try {
-        const verdict = await this.verifyTacticalAnswer(b.fen, b.best, attempt);
+        const verdict = await this.verifyTacticalAnswer(b.fen, b.best, answer);
+        if (this.view !== "blunders" || this.blunderId !== b.id && this.visibleBlunders()[0]?.id !== b.id) return;
         if (verdict.mode === "illegal") {
-          this.blunderFeedback = "That move is illegal in this position. Try a move shown by selecting one of your pieces.";
-          this.announce(this.blunderFeedback);
-          this.render();
-          return;
+          active.invalidAttempts++;
+          this.recordLearning("tactics", "invalid", b.id, { id: `attempt:${active.id}:invalid:${active.invalidAttempts}`, sessionId: active.id, exerciseId: active.exerciseId, positionId: active.positionId, engineVerification: "rules" });
+          this.blunderFeedback = "That move is illegal here. This input error is not evidence of misunderstanding; try a legal destination.";
+        } else {
+          const success = verdict.mode === "exact" || verdict.mode === "mate" || verdict.mode === "equivalent";
+          const outcome: AttemptOutcome = verdict.mode === "unverified" ? "unverified" : verdict.mode === "wrong" ? "unsuccessful" : active.answerRevealed || active.priorOutcome === "assisted" || active.priorOutcome === "revealed" ? "assisted" : active.incorrectAttempts || active.priorOutcome === "unsuccessful" ? "corrected" : "independent";
+          if (verdict.mode === "wrong") active.incorrectAttempts++;
+          let kind = memoryReviewKind(freshSrs(), active.startedAt);
+          if (outcome === "independent" || outcome === "corrected" || outcome === "assisted" || outcome === "unsuccessful") kind = this.scheduleBlunder(b, outcome, active.startedAt);
+          const verification: VerificationStatus = verdict.mode === "mate" ? "rules" : verdict.mode === "equivalent" ? "stockfish" : verdict.mode === "wrong" ? verdict.verification || "stockfish" : verdict.mode === "unverified" ? "unverified" : "stored";
+          this.completeAttempt(active, "tactics", outcome, b.id, { reviewKind: kind, novelty: "exact", transferType: "exact-recall", engineVerification: verification });
+          this.blunderCompletion = { attemptId: active.id, outcome };
+          this.blunderShowLesson = success;
+          if (success && outcome === "independent" && b.pattern) {
+            b.needsTransfer = true;
+            this.transferOffer = this.findTransfer(b);
+          }
+          this.blunderFeedback = outcome === "unverified"
+            ? `${verdict.san} is legal, but the search did not provide comparable evidence. No failure or mastery has been recorded.`
+            : success
+              ? `${verdict.mode === "mate" ? `Verified by the rules: ${verdict.san} also delivers checkmate.` : verdict.mode === "equivalent" ? `Verified equivalent: ${verdict.san} holds under comparable search limits.` : `Correct: ${b.best}.`} ${outcome === "independent" ? kind === "reinforcement" ? "Same-session reinforcement recorded; the long-term interval is unchanged." : "Independent repair recorded. The lesson below explains the concrete resource." : `${outcomeLabel(outcome)} completion recorded; independent reassessment is still needed.`}`
+              : `${verdict.san} is legal, but it misses the verified objective. Your first response is preserved. Retry from the original position when ready.`;
+          this.saveSoon();
         }
-        if (verdict.mode === "wrong" || verdict.mode === "unverified") {
-          this.blunderFeedback = verdict.mode === "unverified"
-            ? `${verdict.san} is legal, but only the stored continuation ${b.best} can be checked without the engine. Treat this as recalling one specified move.`
-            : `${verdict.san} is legal, but it misses this puzzle’s tactical point. Reconsider checks, captures, and immediate threats.`;
-          this.recordLearning("tactics", false, b.id);
-          this.announce(this.blunderFeedback);
-          this.render();
-          return;
-        }
-        const independent = !this.blunderHinted;
-        const nextStep = (current: number) => current >= 14 ? 30 : current >= 7 ? 14 : current >= 3 ? 7 : current >= 1 ? 3 : 1;
-        if (independent) {
-          b.solved++;
-          b.intervalDays = nextStep(b.intervalDays || 0);
-        } else b.intervalDays = Math.max(1, b.intervalDays || 0);
-        b.nextDueTimestamp = Date.now() + b.intervalDays * 86_400_000;
-        this.blunderShowLesson = true;
-        const verifiedNote = verdict.mode === "mate"
-          ? `Verified by the rules: ${verdict.san} also delivers checkmate.`
-          : verdict.mode === "equivalent"
-            ? `Verified equivalent: ${verdict.san} holds the same evaluation as ${b.best} under identical search limits.`
-            : `Correct: ${b.best}.`;
-        this.blunderFeedback = verifiedNote + (independent
-          ? this.state.settings.guidance ? " The lesson below explains the concrete resource." : ""
-          : " Solved with a hint—an independent retry is scheduled soon; only independent solves advance the interval.");
-        this.recordLearning("tactics", independent, b.id + (independent ? "" : "#assisted"));
-        // Retention proven here offers the transfer test: same idea, unseen position.
-        if (independent && b.pattern)
-          this.transferOffer = this.findTransfer(b.pattern, b.fen);
-        this.saveSoon();
         this.announce(this.blunderFeedback);
         this.render();
       } finally {
         this.blunderBusy = false;
       }
     };
-    this.boardRender(game, true, { blind: "standard", onMove: (uci: string) => void solve(uci) });
+    this.boardRender(game, !this.blunderCompletion, { blind: "standard", highlights, arrow: hintLevel >= 5 ? { uci: bestMove.uci, color: "green" as const } : null, onMove: (uci: string) => void solve(uci) });
     $("blunder-move-form")?.addEventListener("submit", (event) => {
       event.preventDefault();
       void solve(($("blunder-move") as HTMLInputElement).value);
     });
     this.bind("blunder-hint", () => {
-      this.blunderHinted = true;
-      this.blunderShowLesson = true;
-      this.blunderFeedback = `The move is ${b.best}.${this.state.settings.guidance ? " Read the idea below, then try it from this position later." : ""}`;
+      if (!active) return;
+      active.hintLevel = Math.min(5, active.hintLevel + 1);
+      if (active.hintLevel >= 5) {
+        active.answerRevealed = true;
+        this.expose(b.fen, `blunder:${b.id}`, "reveal");
+        const kind = this.scheduleBlunder(b, "assisted", active.startedAt);
+        this.completeAttempt(active, "tactics", "revealed", b.id, { reviewKind: kind, novelty: "exact", transferType: "exact-recall", engineVerification: "stored" });
+        this.blunderCompletion = { attemptId: active.id, outcome: "revealed" };
+        this.blunderShowLesson = true;
+      }
+      this.blunderFeedback = this.blunderHintText(b, active.hintLevel);
+      this.saveSoon();
+      this.announce(this.blunderFeedback);
+      this.render();
+    });
+    this.bind("blunder-retry", () => {
+      const prior = this.blunderCompletion?.outcome;
+      this.activeAttempt(`blunder:${b.id}`, game.fen(), true, prior);
+      this.blunderCompletion = null;
+      this.blunderFeedback = "Original position restored. This retry remains connected to the earlier response.";
+      this.blunderShowLesson = false;
+      this.transferOffer = null;
       this.render();
     });
     this.bind("transfer-start", () => {
       if (!this.transferOffer) return;
-      this.transfer = { puzzle: this.transferOffer, hinted: false, feedback: "", showLesson: false };
+      const offer = this.transferOffer;
+      this.activeAttempt(`transfer:${offer.puzzle.id}`, offer.puzzle.fen, true);
+      this.expose(offer.puzzle.fen, `transfer:${offer.puzzle.id}`, "transfer");
+      this.transfer = { puzzle: offer.puzzle, novelty: offer.novelty, originId: offer.originId, hinted: false, feedback: "", showLesson: false, completed: false };
       this.transferOffer = null;
-      this.announce(`Transfer test: find the ${patternLabels[this.transfer.puzzle.pattern]} in a new position`);
+      this.announce(offer.novelty === "new" ? "Observed-new transfer position ready" : "Pattern practice ready; novelty is not claimed");
+      this.render();
+    });
+    this.bind("blunder-archive", () => {
+      b.archived = true;
+      this.blunderCompletion = null;
+      this.transferOffer = null;
+      this.saveSoon();
+      this.render();
+    });
+    this.bind("blunder-restore", () => {
+      b.archived = false;
+      this.saveSoon();
+      this.render();
+    });
+    this.bind("blunder-defer", () => {
+      b.deferredUntil = Date.now() + 3 * SRS_DAY;
+      this.blunderFeedback = "Deferred for three days without changing the learning record.";
+      this.saveSoon();
       this.render();
     });
     this.bind("blunder-delete", () => {
-      if (!this.confirm("Delete this blunder record?")) return;
-      this.state.blunders = this.state.blunders.filter((p) => p.id !== b.id);
-      this.blunderId = this.state.blunders[0]?.id || "";
+      if (!this.confirm("Delete this blunder record? Its recorded learning events will remain in history.")) return;
+      this.state.blunders = this.state.blunders.filter((item) => item.id !== b.id);
+      delete this.state.activeAttempts[`blunder:${b.id}`];
+      this.blunderId = this.visibleBlunders()[0]?.id || "";
       this.blunderFeedback = "";
       this.blunderShowLesson = false;
-      this.blunderHinted = false;
+      this.blunderCompletion = null;
       this.transfer = null;
       this.transferOffer = null;
       this.saveSoon();
       this.render();
     });
-    document.querySelectorAll("[data-blunder]").forEach((n) =>
-      n.addEventListener("click", () => {
-        this.blunderId = (n as HTMLElement).dataset.blunder!;
-        this.blunderFeedback = "";
-        this.blunderShowLesson = false;
-        this.blunderHinted = false;
-        this.transfer = null;
-        this.transferOffer = null;
-        this.render();
-      }),
-    );
+    this.bind("blunder-recommended", () => {
+      const now = Date.now();
+      const next = this.state.blunders.filter((item) => !item.archived && (item.deferredUntil === undefined || item.deferredUntil <= now)).sort((a, b) => (a.nextDueTimestamp ?? 0) - (b.nextDueTimestamp ?? 0) || a.solved - b.solved)[0];
+      if (!next) return;
+      this.blunderId = next.id;
+      this.blunderFilter = "all";
+      this.blunderCompletion = null;
+      this.blunderFeedback = "";
+      this.blunderShowLesson = false;
+      this.transferOffer = null;
+      this.render();
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-bank-filter]").forEach((button) => button.addEventListener("click", () => {
+      this.blunderFilter = button.dataset.bankFilter as typeof this.blunderFilter;
+      this.blunderCompletion = null;
+      this.blunderFeedback = "";
+      this.blunderShowLesson = false;
+      this.transferOffer = null;
+      this.render();
+    }));
+    document.querySelectorAll("[data-blunder]").forEach((node) => node.addEventListener("click", () => {
+      this.blunderId = (node as HTMLElement).dataset.blunder!;
+      this.blunderFeedback = "";
+      this.blunderShowLesson = false;
+      this.blunderCompletion = null;
+      this.transfer = null;
+      this.transferOffer = null;
+      this.render();
+    }));
   }
   // Historical games are sourced as scores and annotated here with freshly written lessons.
   private currentMaster() {
@@ -2164,7 +2583,7 @@ export class App {
       `<div class="field-row"><label for="master-select">Master game</label><select id="master-select">${masters.map((m) => `<option value="${m.id}" ${m.id === this.masterId ? "selected" : ""}>${esc(m.white)} vs ${esc(m.black)}, ${m.year}</option>`).join("")}</select></div>
   <p class="helper">${esc(master.white)} — ${esc(master.black)} · ${master.year} · ${master.result}</p><div class="segment">${btn("study-mode", "Study", this.masterMode === "study" ? "current" : "")}${btn("guess-mode", "Guess the move", this.masterMode === "guess" ? "current" : "")}</div><div class="button-row">${btn("master-prev", "← Back")}${btn("master-next", "Forward →", "primary")}</div>
   <div class="coach-box">${atCritical ? "Critical moment. Find the master’s next move." : esc(master.notes.find((n) => n.ply === this.masterIndex - 1)?.text || "Watch the pieces coordinate; track threats before the next move.")}</div>
-  ${atCritical ? `<form id="master-guess-form" class="inline-form"><input id="master-guess" aria-label="Guess the master's move" placeholder="SAN or UCI" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="btn primary" type="submit">Guess</button></form>` : ""}<p class="helper">${esc(this.masterFeedback)}</p><div class="section-rule"></div><h3>Move score · ${this.masterIndex}/${g.history.length}</h3><div class="move-history">${chips}</div><a class="source-link" target="_blank" rel="noopener noreferrer" href="${esc(master.source)}">Game score provenance ↗</a>`,
+  ${atCritical ? `<form id="master-guess-form" class="inline-form"><input id="master-guess" aria-label="Guess the master's move" placeholder="SAN or UCI" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" ${this.masterCompleted ? "disabled" : ""}><button class="btn primary" type="submit" ${this.masterCompleted ? "disabled" : ""}>Guess</button></form>` : ""}<p class="helper">${esc(this.masterFeedback)}</p><div class="section-rule"></div><h3>Move score · ${this.masterIndex}/${g.history.length}</h3><div class="move-history">${chips}</div><a class="source-link" target="_blank" rel="noopener noreferrer" href="${esc(master.source)}">Game score provenance ↗</a>`,
       "HONOR THOSE WHO CAME BEFORE",
     );
     return this.layout(
@@ -2181,62 +2600,76 @@ export class App {
   private wireMasters() {
     const master = this.currentMaster(),
       { g, displayed } = this.masterGame();
+    const exerciseId = `master:${master.id}:${this.masterIndex}`;
+    const atCritical = this.masterMode === "guess" && master.notes.some((note) => note.ply === this.masterIndex);
+    const active = atCritical && !this.masterCompleted ? this.activeAttempt(exerciseId, displayed.fen()) : null;
     this.player = "w";
     this.lastArrow = null;
+    this.expose(displayed.fen(), exerciseId, atCritical ? "puzzle" : "lesson");
     this.boardRender(displayed, false, { blind: "standard" });
     this.onChange("master-select", (v) => {
       this.masterId = v;
       this.masterIndex = 0;
       this.masterFeedback = "";
+      this.masterCompleted = false;
       this.render();
     });
     this.bind("study-mode", () => {
       this.masterMode = "study";
       this.masterFeedback = "";
+      this.masterCompleted = false;
       this.render();
     });
     this.bind("guess-mode", () => {
       this.masterMode = "guess";
       this.masterIndex = master.notes[0].ply;
       this.masterFeedback = "";
+      this.masterCompleted = false;
       this.render();
     });
     this.bind("master-prev", () => {
       this.masterIndex = Math.max(0, this.masterIndex - 1);
+      this.masterFeedback = "";
+      this.masterCompleted = false;
       this.render();
     });
     this.bind("master-next", () => {
       this.masterIndex = Math.min(g.history.length, this.masterIndex + 1);
       this.masterFeedback = "";
+      this.masterCompleted = false;
       this.render();
     });
     document.querySelectorAll("[data-master-ply]").forEach((n) =>
       n.addEventListener("click", () => {
         this.masterIndex = Number((n as HTMLElement).dataset.masterPly);
         this.masterFeedback = "";
+        this.masterCompleted = false;
         this.render();
       }),
     );
     $("master-guess-form")?.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (!active || this.masterCompleted) return;
       const typed = ($("master-guess") as HTMLInputElement).value.trim();
       const expected = g.history[this.masterIndex],
         position = new Chess(expected.before);
-      let correct = false;
       try {
         const attempt = position.move(typed);
-        if (attempt.san === expected.san) {
-          correct = true;
-          this.masterFeedback =
-            "Correct. " +
-            (master.notes.find((n) => n.ply === this.masterIndex)?.text || "");
+        const correct = attempt.san === expected.san;
+        if (correct) {
+          this.masterFeedback = "Correct. " + (master.notes.find((n) => n.ply === this.masterIndex)?.text || "");
           this.state.stats.masterSolved++;
-        } else
+        } else {
+          active.incorrectAttempts++;
           this.masterFeedback = `The game move was ${expected.san}. Your move was legal but different; no engine-approved partial credit is claimed.`;
+        }
+        this.masterCompleted = true;
+        this.completeAttempt(active, "study", correct ? "independent" : "unsuccessful", `${master.id}:${this.masterIndex}`, { reviewKind: "acquisition", novelty: "exact", transferType: "none", engineVerification: "stored" });
       } catch {
-        this.masterFeedback = "That move is illegal here.";
+        active.invalidAttempts++;
+        this.recordLearning("study", "invalid", `${master.id}:${this.masterIndex}`, { id: `attempt:${active.id}:invalid:${active.invalidAttempts}`, sessionId: active.id, exerciseId: active.exerciseId, positionId: active.positionId, startedAt: active.startedAt, engineVerification: "rules" });
+        this.masterFeedback = "That move is illegal here. This input error is not evidence of misunderstanding; try another legal move.";
       }
-      this.recordLearning("study", correct, `${master.id}:${this.masterIndex}`);
       this.announce(this.masterFeedback);
       this.render();
     });
@@ -2313,21 +2746,7 @@ export class App {
           );
           let next: SaveState;
           if (method) {
-            const games = new Map(this.state.games.map((g) => [g.id, g])),
-              blunders = new Map(this.state.blunders.map((b) => [b.id, b])),
-              learning = new Map(this.state.learning.map((attempt) => [attempt.id, attempt]));
-            for (const g of imported.games) games.set(g.id, g);
-            for (const b of imported.blunders) blunders.set(b.id, b);
-            for (const attempt of imported.learning) learning.set(attempt.id, attempt);
-            next = {
-              ...this.state,
-              games: [...games.values()],
-              blunders: [...blunders.values()],
-              learning: [...learning.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, 5000),
-              srs: { ...this.state.srs, ...imported.srs },
-              stats: imported.stats,
-              settings: this.state.settings,
-            };
+            next = mergeSaveStates(this.state, imported);
           } else {
             if (
               !this.confirm(
