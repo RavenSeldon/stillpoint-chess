@@ -141,6 +141,10 @@ export const contentNl: Record<string, string> = {
   "The pawn advance attacks the d6 bishop and the f6 knight at once; Black cannot save both. Pawn forks are easy to overlook because pawns feel small.": "De pionopmars valt tegelijk de loper op d6 en het paard op f6 aan; zwart kan niet beide redden. Pionvorken worden vaak over het hoofd gezien omdat pionnen klein lijken.",
   "The royal fork": "De koninklijke vork",
   "The knight checks the king from c7 while attacking the a8 rook; the check forces the issue and the rook is lost.": "Het paard geeft schaak vanaf c7 en valt tegelijk de toren op a8 aan; het schaak dwingt de beslissing af en de toren gaat verloren.",
+  "The knight must stay": "Het paard moet blijven",
+  "The bishop on b5 attacks the c6 knight, which cannot leave the diagonal without exposing the e8 king. This is an absolute pin; any further gain still requires calculation.": "De loper op b5 valt het paard op c6 aan; dat paard kan de diagonaal niet verlaten zonder de koning op e8 bloot te stellen. Dit is een absolute binding; verder voordeel vereist nog steeds berekening.",
+  "A pin from the other side": "Een binding vanuit zwart",
+  "The bishop on b4 pins the c3 knight to the e1 king along the b4–e1 diagonal. Moving that knight off the line would be illegal while the pin remains.": "De loper op b4 bindt het paard op c3 aan de koning op e1 via de diagonaal b4–e1. Zolang deze binding bestaat, is het ongeldig om dat paard van de lijn te halen.",
 
   "Fool’s Mate missed": "Gemist mat van de dwaas",
   "The queen reaches h4 with check along the diagonal to e1. White’s f- and g-pawn advances have exposed the king, and there is no legal answer to this check.": "De dame gaat via de diagonaal naar h4 en geeft schaak aan de koning op e1. Het vooruitspelen van de f- en g-pion heeft de witte koning blootgesteld; geen enkele legale zet kan deze schaakstand opheffen.",

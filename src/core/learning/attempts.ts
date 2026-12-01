@@ -55,11 +55,15 @@ export function freshActiveAttempt(
   };
 }
 
-/** Legacy #assisted keys remain readable; new records carry explicit outcomes. */
+/**
+ * Legacy #assisted keys remain readable, but an old successful binary event
+ * cannot prove that no hint, reveal, or earlier error occurred. Keep that
+ * assistance status unknown instead of promoting it to independent evidence.
+ */
 export function outcomeOf(attempt: AttemptEvidence): AttemptOutcome {
   if (attempt.outcome && (attemptOutcomes as readonly string[]).includes(attempt.outcome)) return attempt.outcome;
   if (attempt.key.endsWith("#assisted")) return "assisted";
-  return attempt.correct ? "independent" : "unsuccessful";
+  return attempt.correct ? "unverified" : "unsuccessful";
 }
 
 export function baseAttemptKey(key: string) {

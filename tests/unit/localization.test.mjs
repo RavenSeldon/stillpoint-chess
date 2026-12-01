@@ -96,3 +96,21 @@ test("coach memory counts and SAN controls translate dynamically", () => {
     assert.ok(translateText(sources[1], language).includes("Nf3"));
   }
 });
+
+test("absolute-pin coaching and motif-credit limits translate dynamically", () => {
+  const sources = [
+    "Coach is reviewing Nf3. You can make your next move when ready.",
+    "Transfer test · absolute pin",
+    "Qh5 is a successful engine-equivalent decision, but it does not demonstrate the target absolute pin. No motif-specific transfer credit is claimed.",
+    "Qh5 is a successful engine-equivalent decision, but it does not demonstrate the target absolute pin. No motif-specific competency credit is claimed.",
+  ];
+  for (const language of ["zh", "fr", "nl"]) {
+    for (const source of sources) {
+      const translated = translateText(source, language);
+      assert.notEqual(translated, source, `${language}: ${source}`);
+      assert.ok(!translated.includes("absolute pin"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("Coach is reviewing"), `${language}: ${translated}`);
+      assert.ok(!translated.includes("credit is claimed"), `${language}: ${translated}`);
+    }
+  }
+});

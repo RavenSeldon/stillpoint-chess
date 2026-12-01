@@ -2,59 +2,87 @@
 
 ## Release scope
 
-This release deepens the existing Play/review flow with independent MultiPV alternatives, a legal interactive continuation explorer, and durable reviewed-match memories. The previous learning-integrity work remains covered: chess.js rules, bundled Stockfish, existing training modes, four themes, four languages, accessibility behavior, local persistence, v1 backup interoperability, and offline/PWA architecture remain in place.
+This corrective release preserves the existing local-first architecture while tightening learning-evidence integrity, opponent-first cancellable background coaching, active-interaction preservation, a narrowly verified absolute-pin instructional slice, and matching Chinese, French, and Dutch localization. Existing chess rules, bundled Stockfish, training modes, themes, persistence, reviewed-match memories, and offline/PWA architecture remain in place. The proposed future curriculum is outside this release.
 
 ## Environment and build
 
 - Node.js 20 or later is required by `package.json`; dependencies remain pinned in `package-lock.json`.
 - TypeScript 5.9.3, Vite 8.3.5, chess.js 1.4.0, Stockfish.js 19.0.1 Lite single-threaded, and Playwright 1.64.1 are installed locally.
-- Browser automation ran on Chromium 156.0.8078.4 and WebKit 27.2.
-- Production build: strict TypeScript and Vite succeeded; 32 modules transformed; the main JavaScript bundle is 479.94 kB before gzip.
-- The final offline package contains 57 assets, including the local engine worker/WASM, piece artwork, manifest, icons, course data, and testable core modules. Stale generated hashed entry bundles were removed before the final build; the observed cache version is `63317a557abd`.
+- Browser automation ran on Chromium 156.0.8078.4 and WebKit 27.2; both versions were queried directly after the final run.
+- Production build: strict TypeScript and Vite succeeded; 32 modules transformed; the main JavaScript bundle is 490.82 kB before gzip and 167.32 kB after gzip.
+- The final offline package contains 57 assets, including the local engine worker/WASM, piece artwork, manifest, icons, course data, and testable core modules. The prior hashed entry bundle was removed before the final complete verification run; the observed cache version is `920e60f8ec3a`.
 
 ## Final observed checks
 
-The complete `npm run verify` sequence passed in this order: unit tests with production build, static HTTP smoke, then all browser tests.
+The complete clean-package `npm run verify` sequence passed in this order: unit tests with production build, static HTTP smoke, then all browser tests.
 
 | Check | Observed result |
 |---|---|
-| `npm run test:unit` | PASS — 78 passed, 0 failed/skipped |
+| `npm run test:unit` | PASS — 86 passed, 0 failed/skipped |
 | `npm run test:static` | PASS — all 57 precached assets, Stockfish WASM, manifest, and icons served beneath `/sample-repository/` |
-| `npm run test:e2e` | PASS — 80 passed, 0 failed/skipped: 40 Chromium + 40 WebKit |
+| `npm run test:e2e` | PASS — 92 passed, 0 failed/skipped: 46 Chromium + 46 WebKit |
+| Decision Explorer freeze gate | PASS in both browsers — while the following move’s coaching was delayed, an earlier `e4` review was opened at Alternative 2, Step 2; completion added the new `a3` review without changing the selected review, continuation, historical board, or return-to-game position |
+| Obsolete opponent replies | PASS in both browsers — delayed opponent responses released after takeback, new game, and custom-position import produced no coaching search, review entry, or captured blunder; the imported board remained usable |
+| Active coaching interactions | PASS in both browsers — feedback-only updates preserved partial SAN, selected square, drag source, and board DOM through analysis completion; the pending `g2–g4` drag then completed legally |
+| Document visibility | PASS in both browsers — hiding the document removed obsolete coaching progress from the displayed interface; releasing the delayed result did not complete cancelled analysis |
+| Invalid SAN during coaching | PASS in both browsers — malformed input was announced, game history stayed unchanged, and coaching remained active; a subsequent legal move still cancelled it |
+| Opponent-first live coaching | PASS in both browsers — the opponent search preceded coaching; a new legal move cancelled obsolete analysis and reached four move chips while coaching had been active |
 | Real MultiPV coaching | PASS in both browsers — three useful candidates returned; rank-specific scores/depths remained separate; candidate switching, SAN stepping, previous/next, and safe return changed the preview board legally |
 | Match memory | PASS in both browsers — a completed custom-PGN game analyzed, persisted, reloaded, and reopened with two unique reviewed plies and no new engine worker; stopping and resuming preserved honest partial coverage |
 | Offline production reentry | PASS — service worker cached the local engine and artwork; offline reload, board rendering, training, and Stockfish reply worked |
 | Keyboard operation | PASS in Chromium and WebKit — navigation, move forms, square selection, promotion, Escape, and focus preservation |
-| Localization | PASS in Simplified Chinese, French, and Dutch — all existing views plus dynamic coach-memory counts, review summaries, and SAN controls |
+| Localization | PASS in Simplified Chinese, French, and Dutch — existing views plus dynamic coach progress, absolute-pin activity labels, and motif-credit limitations |
 | Learning persistence | PASS — graded Blunder Bank hints and revealed calculation positions survived navigation and reload; assistance remained attached to the attempt |
 | Repair and transfer | PASS — duplicate submission protection, unsuccessful first responses, corrected retries, archive/restore, deferral, observed-new transfer, familiar practice, and unestablished novelty |
 | Backup compatibility | PASS in unit coverage — legacy v1 state without memories imports cleanly; newest memories win by game ID during merge; tampered FEN, PV/SAN, score, and coverage data are rejected |
-| Visual inspection | PASS at 1440 × 1000 and 390 × 844 — real alternative explorer, review summary, critical decisions, and expanded Match memory inspected; no horizontal overflow or page errors observed |
-| Workspace check | PASS — `git diff --check` reported no whitespace errors; no commit was created |
+| Visual inspection | PASS at 1440 × 1000 in production Chromium and WebKit — the preserved `e4` exploration was captured and inspected at Alternative 2, Step 2 of 8 with the completed `a3` review present; no horizontal overflow, page errors, or failed requests observed. Mobile viewport regressions also passed in the complete suite |
+
+The required freeze-gate regression and both optional interaction checks passed. No new substantive correctness defect was found; this implementation cycle is frozen as the known-good release checkpoint for the next educational development phase.
+
+No commit, publication, or deployment was created.
+
+## Learning-integrity behavior verified
+
+- Targeted personal-blunder recommendations exclude archived records and records whose deferral is still active. Generic tactics recommendations do not claim to target an excluded record.
+- Blunder-pattern persistence uses the shared tactic-pattern taxonomy, so a validated `pin` record is not rejected by a separate storage allowlist. Pin blunders and their game provenance survive backup validation round trips.
+- Legacy successful binary events without an explicit outcome remain `unverified`; legacy `#assisted` keys remain assisted, and legacy unsuccessful binary events remain unsuccessful. Explicitly recorded outcomes remain distinct.
+- Legacy SRS and solved counters reconcile against all corresponding recorded attempts. Genuine residual aggregate activity contributes only capped, half-weight, low-value context to the general readiness heuristic. It never enters competency attempts or competency confidence, independent recall, delayed retention, or transfer counts, and cannot recreate verified readiness or independent success.
+- Tactical independent, retained, transferred, integrated, and aggregate observed-new transfer credit requires `demonstratedPattern` to match the target motif. Engine equivalence can establish a successful decision without being mislabeled as motif-recognition evidence.
+- Outcomes distinguish independent, corrected, assisted, revealed, unsuccessful, skipped, unverified, and invalid responses. Illegal input is not treated as a chess misunderstanding.
+- Same-session independent success is reinforcement, not proof of retention. Delayed independent recall, corrected completion, and answer exposure remain distinct evidence.
+- Position identity uses board, side to move, castling rights, and en passant state while ignoring clock fields. A new exercise ID cannot make an exposed position new.
+- “Observed-new” transfer requires no exposure in the observed local history. Incomplete exposure history produces “unestablished,” not a novelty claim.
+- Eleven playable competencies report current state, peak state, evidence counts, and confidence separately. Delayed failure can regress current state without erasing earlier accomplishments.
+
+## Absolute-pin instructional slice verified
+
+- The transfer library contains eight authored positions across four recognized families: mate in one, loose material, forks, and absolute pins.
+- Both pin positions are parser-legal and historically reachable through their declared ordinary opening sequences; unit tests replay those sources and verify the declared best moves.
+- Detection is deliberately narrow: it compares absolute king pins before and after the move and counts only a newly established pin by the moved bishop, rook, or queen. Maintained pins and obstructed rays do not count, and file/rank bounds prevent board-edge wrapping. This is not a general pin classifier.
+- The `tactics.pin` competency, transfer lessons, success descriptions, and localized feedback avoid claiming motif credit when only engine equivalence was demonstrated.
 
 ## Coach and memory behavior verified
 
+- The live sequence is player move, terminal check, awaited opponent reply, then optional coaching. Background coaching does not block the learner’s next legal move.
+- Before coaching starts, the original game identity, revision, exact history length, played-ply UCI, and original position must still match. Takeback, new game, custom import, navigation, document hiding, and game finish invalidate obsolete work.
+- Invalid SAN is checked on a cloned position before coaching is cancelled. Only a subsequent legal move invalidates useful background analysis.
+- Coaching start and completion update only the Play feedback region. They do not reconstruct the board or pending-move controls, preserving partial SAN, square selection, active drag state, and board DOM identity.
+- Decision Explorer selection is keyed by stable review ply rather than array position. Coaching auto-selects the newly graded review only when no valid historical exploration is active; the selected alternative, continuation step, historical board, and return-to-game path otherwise remain unchanged.
+- Document hiding clears coaching state and refreshes only the feedback region, so obsolete progress is removed from the displayed interface without reconstructing the board.
+- Custom-position import clears stale opponent-thinking state; delayed replies from the replaced game cannot coach the imported position.
 - MultiPV rows retain independent ranks, achieved depth, nodes, typed centipawn/mate scores, and legal UCI PVs. Ordinary opponent searches explicitly reset MultiPV to one.
 - The original same-position played-versus-preferred comparison remains the grading basis. Alternatives do not replace its achieved-depth evidence gate.
-- Alternative PVs are bounded to eight plies and legally replayed into SAN. Shallow rows are not promoted as established evidence; impossible imported lines and inconsistent score data are rejected.
 - Mean accuracy and blunder totals use only comparable entries. Limited-evidence entries remain visible as limited but cannot inflate measured claims.
 - Match memories contain their own PGN, game metadata, engine identity, review entries, alternatives, total player moves, and complete/partial coverage. Up to 100 are retained.
 - Memory persistence occurs at game finish and during post-game review. Cancellation keeps completed comparisons as partial; resume skips existing plies instead of duplicating them.
 - Saved games, memories, and captured Blunder Bank occurrences share game provenance. Reopening a memory restores the review without rerunning Stockfish.
 
-## Existing learning-integrity behavior still verified
-
-- Outcomes distinguish independent, corrected, assisted, revealed, unsuccessful, skipped, unverified, and invalid responses. Illegal input is not treated as a chess misunderstanding.
-- Same-session independent success is reinforcement, not proof of retention. Delayed independent recall, corrected completion, and answer exposure remain distinct evidence.
-- Position identity uses board, side to move, castling rights, and en passant state while ignoring clock fields. A new exercise ID cannot make an exposed position new.
-- “Observed-new” transfer requires no exposure in the observed local history. Incomplete exposure history produces “unestablished,” not a novelty claim.
-- Ten playable competencies report current state, peak state, evidence counts, and confidence separately. Delayed failure can regress current state without erasing earlier accomplishments.
-
 ## Intentionally not claimed
 
-- A PV is one bounded engine continuation, not a forced prediction, proof of optimal strategy, a complete strategic explanation, or an account of human intention. Terminal or shallow positions may yield fewer than three usable alternatives.
+- Browser lifecycle tests establish ordering, stale-response rejection, and interaction preservation, not a physical-device latency benchmark or low-memory performance profile.
+- Aggregate scores and competency states are local evidence summaries, not calibrated Elo, diagnoses, mastery claims, learning-science guarantees, proof of teaching efficacy, or proof of unobserved durable learning.
+- A PV is one bounded engine continuation, not a forced prediction, proof of optimal strategy, a complete strategic explanation, or an account of human intention.
 - Review covers the learner’s moves, live or post-game; engine replies are not separately graded. Accuracy remains an estimate, not Lichess game accuracy.
 - Match-memory “complete” describes reviewed-move coverage, not engine certainty or mastery. Browser storage can still be evicted; important backups should be exported.
-- Competency states and learning fractions are local evidence summaries, not calibrated Elo, diagnoses, learning-science guarantees, or proof of unobserved durable learning.
 - Opening content remains a six-line starter repertoire. Calculation exercises are opening-memory sequences, and endgames use practice objectives without tablebase-certified WDL claims.
 - Automated WebKit coverage is not a physical iOS/Safari device test. Physical phones, low-memory devices, installed standalone sessions, native installation-prompt acceptance, screen-reader certification, and live GitHub Pages hosting remain unverified.

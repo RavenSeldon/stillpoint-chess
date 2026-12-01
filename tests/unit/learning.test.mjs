@@ -5,7 +5,11 @@ import { freshState, validateSave, themeIds } from "../../dist/assets/core/stora
 import { freshSrs, review } from "../../dist/assets/core/srs/scheduler.js";
 
 const now = Date.UTC(2026, 10, 3, 12);
-const attempt = (area, correct, key, timestamp = now) => ({ id: crypto.randomUUID(), area, correct, key, timestamp });
+const attempt = (area, correct, key, timestamp = now) => ({
+  id: crypto.randomUUID(), area, correct, key, timestamp,
+  // Most fixtures model current records; dedicated legacy tests omit outcome.
+  outcome: key.endsWith("#assisted") ? "assisted" : correct ? "independent" : "unsuccessful",
+});
 
 test("learning profile begins with an honest, varied baseline", () => {
   const profile = buildLearningProfile(freshState(), now);
@@ -80,6 +84,29 @@ test("due personal blunders are recommended before unscheduled ones", () => {
   assert.equal(tactics.key, "due");
 });
 
+test("recommendations never target archived or actively deferred blunders", () => {
+  const state = freshState();
+  const base = { fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1", bad: "Re2", best: "Re8#", starter: false, solved: 0 };
+  state.blunders = [
+    { ...base, id: "archived", title: "archived", archived: true, nextDueTimestamp: now - 3 },
+    { ...base, id: "deferred", title: "deferred", deferredUntil: now + 86_400_000, nextDueTimestamp: now - 2 },
+    { ...base, id: "available", title: "available", nextDueTimestamp: now - 1 },
+  ];
+  assert.equal(buildLearningProfile(state, now).recommendations.find((item) => item.area === "tactics").key, "available");
+  state.blunders = state.blunders.filter((item) => item.id !== "available");
+  assert.equal(buildLearningProfile(state, now).recommendations.find((item) => item.area === "tactics").key, undefined);
+});
+
+test("legacy successful binary events preserve unknown assistance instead of becoming independent", () => {
+  const state = freshState();
+  const legacy = attempt("openings", true, "italian");
+  delete legacy.outcome;
+  state.learning = [legacy, attempt("openings", true, "french")];
+  const evidence = buildLearningEvidence(state);
+  assert.equal(evidence.recall.independent, 1);
+  assert.equal(evidence.recall.assisted, 0);
+});
+
 test("learning evidence separates independent recall, delayed retention, and transfer", () => {
   const DAY = 86_400_000;
   const state = freshState();
@@ -95,8 +122,8 @@ test("learning evidence separates independent recall, delayed retention, and tra
     attempt("tactics", true, "own", now - 4.5 * DAY),        // only 12h after capture → not a retention test
     attempt("tactics", false, "own", now - 2 * DAY),         // delayed unsuccessful response → delayed, not retained
     attempt("tactics", true, "starter"),                     // starter blunder: recall, never retention
-    { ...attempt("tactics", true, "transfer:fork"), novelty: "new", transferType: "cued-transfer" },
-    { ...attempt("tactics", true, "transfer:fork#assisted"), novelty: "new", transferType: "cued-transfer" },
+    { ...attempt("tactics", true, "transfer:fork"), novelty: "new", transferType: "cued-transfer", demonstratedPattern: "fork" },
+    { ...attempt("tactics", true, "transfer:fork#assisted"), novelty: "new", transferType: "cued-transfer", demonstratedPattern: "fork" },
     { ...attempt("tactics", false, "transfer:mate-one"), novelty: "new", transferType: "cued-transfer" },
     attempt("visualization", true, "color:a1"),              // unrelated area → no measure
   ];
@@ -164,4 +191,28 @@ test("guidance, lesson language, and reading preferences migrate and validate", 
     { largeText: 1 },
     { reduceMotion: null },
   ]) assert.throws(() => validateSave({ ...freshState(), settings: { ...freshState().settings, ...settings } }));
+});
+
+
+test("legacy counters reconcile against all attempts without restoring verified readiness", () => {
+  const state = freshState();
+  const opening = attempt("openings", true, "italian");
+  const tactical = attempt("tactics", true, "own");
+  delete opening.outcome;
+  delete tactical.outcome;
+  state.learning = [opening, tactical];
+  state.srs.italian = { ...freshSrs(), attempts: 1, correctCount: 1, masteryPercent: 100 };
+  state.blunders = [{ id: "own", fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1", bad: "Re2", best: "Re8#", solved: 1, starter: false, title: "own", timestamp: now - 86_400_000 }];
+  const withoutCounters = {
+    ...state,
+    srs: {},
+    blunders: state.blunders.map((blunder) => ({ ...blunder, solved: 0 })),
+  };
+  const withProfile = buildLearningProfile(state, now);
+  const withoutProfile = buildLearningProfile(withoutCounters, now);
+  for (const area of ["openings", "tactics"]) {
+    assert.equal(withProfile.skills.find((skill) => skill.id === area).score, withoutProfile.skills.find((skill) => skill.id === area).score, area);
+  }
+  assert.equal(buildLearningEvidence(state).recall.independent, 0);
+  assert.equal(withProfile.recordedAttempts, 2);
 });

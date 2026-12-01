@@ -1,6 +1,8 @@
 import { due } from "../srs/scheduler.js";
 import type { LearningArea, LearningAttempt, SaveState } from "../storage/db.js";
 import { baseAttemptKey, independentSuccess, outcomeOf, understandingEvidence } from "./attempts.js";
+import { targetPatternForAttempt } from "./competencies.js";
+import { demonstratesPattern } from "./patterns.js";
 
 export type LearningTarget = "play" | "openings" | "visualize" | "endgames" | "blunders" | "masters";
 export type PracticeMode = "coordinates" | "color" | "knight" | "calculation" | "guess" | "drill";
@@ -107,17 +109,20 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
   }
 
   for (const [key, srs] of Object.entries(state.srs)) {
-    const recorded = historyStats(state.learning, (attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted") && !["invalid", "unverified", "skipped"].includes(outcomeOf(attempt)));
-    const independent = state.learning.filter((attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted") && independentSuccess(attempt)).length;
-    const attempts = Math.max(0, srs.attempts - recorded.attempts);
-    const correct = Math.max(0, srs.correctCount - independent);
-    const masteryAdjustment = (srs.masteryPercent / 100 - (attempts ? correct / attempts : 0)) * 0.25;
-    aggregate(result.openings, attempts, correct, 0, masteryAdjustment);
+    const recorded = historyStats(state.learning, (attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted"));
+    const residualAttempts = Math.max(0, srs.attempts - recorded.attempts);
+    if (residualAttempts > 0) {
+      // Old aggregate counters cannot establish assistance status. Preserve a
+      // little historical activity without turning it into independent skill.
+      result.openings.push({ value: 0.45, weight: Math.min(6, residualAttempts) * 0.5, timestamp: 0 });
+    }
   }
 
   for (const blunder of state.blunders) {
-    const independent = state.learning.filter((attempt) => attempt.area === "tactics" && baseAttemptKey(attempt.key) === blunder.id && independentSuccess(attempt)).length;
-    aggregate(result.tactics, Math.max(0, blunder.solved - independent), Math.max(0, blunder.solved - independent), blunder.timestamp || 0);
+    const recorded = historyStats(state.learning, (attempt) => attempt.area === "tactics" && baseAttemptKey(attempt.key) === blunder.id);
+    const residualSolved = Math.max(0, blunder.solved - recorded.correct);
+    if (residualSolved > 0)
+      result.tactics.push({ value: 0.45, weight: Math.min(6, residualSolved) * 0.5, timestamp: blunder.timestamp || 0 });
   }
 
   const colors = historyStats(state.learning, (attempt) => attempt.area === "visualization" && attempt.key.startsWith("color:"));
@@ -195,7 +200,7 @@ export function buildLearningEvidence(state: Pick<SaveState, "learning" | "blund
       if (outcome === "invalid" || outcome === "unverified" || outcome === "skipped" || outcome === "revealed") continue;
       if (attempt.novelty === "new") {
         transfer.attempts += 1;
-        if (outcome === "independent") transfer.transferred += 1;
+        if (outcome === "independent" && demonstratesPattern(attempt.demonstratedPattern, targetPatternForAttempt(attempt, state) || undefined)) transfer.transferred += 1;
       } else if (attempt.novelty !== "familiar" && attempt.novelty !== "exact") {
         transfer.unestablished += 1;
       }
@@ -255,7 +260,11 @@ export function buildLearningProfile(state: LearningState, now = Date.now()): Le
 
   const dueOpening = Object.entries(state.srs).filter(([, srs]) => due(srs, now)).sort((a, b) => a[1].nextDueTimestamp - b[1].nextDueTimestamp)[0];
   if (dueOpening) add("openings", dueOpening[0], "Due now for spaced review; revisit before adding new lines.");
-  const personalBlunders = state.blunders.filter((blunder) => !blunder.starter);
+  const personalBlunders = state.blunders.filter((blunder) =>
+    !blunder.starter
+    && !blunder.archived
+    && (blunder.deferredUntil === undefined || blunder.deferredUntil <= now),
+  );
   const dueBlunder = personalBlunders
     .filter((blunder) => blunder.nextDueTimestamp !== undefined && blunder.nextDueTimestamp <= now)
     .sort((a, b) => a.nextDueTimestamp! - b.nextDueTimestamp!)[0];

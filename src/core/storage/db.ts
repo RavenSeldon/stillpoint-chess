@@ -11,6 +11,7 @@ import {
   type VerificationStatus,
 } from "../learning/attempts.js";
 import { positionIdentity, type ExposureSource, type PositionExposure } from "../learning/exposure.js";
+import { tacticPatterns, type TacticPattern } from "../learning/patterns.js";
 import { MAX_MATCH_MEMORIES, validateMatchMemories, type MatchMemory } from "../coach/review.js";
 
 export const themeIds = ["indigo", "paper", "forest", "ember"] as const;
@@ -38,6 +39,8 @@ export type LearningAttempt = {
   novelty?: Novelty;
   transferType?: TransferType;
   sourceExerciseId?: string;
+  /** Rule-verified motif actually demonstrated by the submitted move. */
+  demonstratedPattern?: TacticPattern;
 };
 export type BlunderOccurrence = { timestamp: number; bad: string; gameId?: string; moveNumber?: number; ply?: number };
 export type Blunder = {
@@ -52,7 +55,7 @@ export type Blunder = {
   timestamp?: number;
   intervalDays?: number;
   nextDueTimestamp?: number;
-  pattern?: "mate-one" | "hanging-piece" | "fork";
+  pattern?: TacticPattern;
   archived?: boolean;
   deferredUntil?: number;
   lastReviewedAt?: number;
@@ -143,6 +146,7 @@ function validateLearning(value: unknown): LearningAttempt[] {
     }
     if (!optionalNumber(attempt.startedAt) || !optionalNumber(attempt.responseTimeMs, 0, 86_400_000) || !optionalNumber(attempt.hintLevel, 0, 5) || !optionalNumber(attempt.incorrectAttempts, 0, 1000)) throw Error("Invalid learning evidence");
     if (attempt.answerRevealed !== undefined && typeof attempt.answerRevealed !== "boolean") throw Error("Invalid answer exposure");
+    if (attempt.demonstratedPattern !== undefined && !(tacticPatterns as readonly string[]).includes(attempt.demonstratedPattern)) throw Error("Invalid demonstrated pattern");
     return { ...attempt };
   });
 }
@@ -191,7 +195,7 @@ export function validateSave(data: unknown): SaveState {
   if (!Array.isArray(x.blunders) || x.blunders.length > 3000) throw Error("Invalid blunders");
   p.blunders = x.blunders.map((raw: unknown) => {
     const b = raw as Blunder;
-    if (!b || typeof b.id !== "string" || typeof b.fen !== "string" || typeof b.best !== "string" || typeof b.bad !== "string" || !Number.isInteger(b.solved) || b.solved < 0 || typeof b.starter !== "boolean" || typeof b.title !== "string" || (b.lesson !== undefined && (typeof b.lesson !== "string" || b.lesson.length > 1200)) || !optionalNumber(b.intervalDays, 0, 365) || !optionalNumber(b.nextDueTimestamp) || (b.pattern !== undefined && !["mate-one", "hanging-piece", "fork"].includes(b.pattern)) || !optionalNumber(b.deferredUntil) || !optionalNumber(b.lastReviewedAt) || !optionalNumber(b.moveNumber, 1, 1000) || (b.archived !== undefined && typeof b.archived !== "boolean") || (b.relearning !== undefined && typeof b.relearning !== "boolean") || (b.needsTransfer !== undefined && typeof b.needsTransfer !== "boolean") || (b.phase !== undefined && !["opening", "middlegame", "endgame"].includes(b.phase))) throw Error("Invalid blunder");
+    if (!b || typeof b.id !== "string" || typeof b.fen !== "string" || typeof b.best !== "string" || typeof b.bad !== "string" || !Number.isInteger(b.solved) || b.solved < 0 || typeof b.starter !== "boolean" || typeof b.title !== "string" || (b.lesson !== undefined && (typeof b.lesson !== "string" || b.lesson.length > 1200)) || !optionalNumber(b.intervalDays, 0, 365) || !optionalNumber(b.nextDueTimestamp) || (b.pattern !== undefined && !(tacticPatterns as readonly string[]).includes(b.pattern)) || !optionalNumber(b.deferredUntil) || !optionalNumber(b.lastReviewedAt) || !optionalNumber(b.moveNumber, 1, 1000) || (b.archived !== undefined && typeof b.archived !== "boolean") || (b.relearning !== undefined && typeof b.relearning !== "boolean") || (b.needsTransfer !== undefined && typeof b.needsTransfer !== "boolean") || (b.phase !== undefined && !["opening", "middlegame", "endgame"].includes(b.phase))) throw Error("Invalid blunder");
     if (b.occurrences !== undefined && (!Array.isArray(b.occurrences) || b.occurrences.length > 1000 || b.occurrences.some((item) => !item || !optionalNumber(item.timestamp) || typeof item.bad !== "string" || (item.gameId !== undefined && (typeof item.gameId !== "string" || item.gameId.length > 160)) || !optionalNumber(item.moveNumber, 1, 1000) || !optionalNumber(item.ply, 1, 2000)))) throw Error("Invalid blunder occurrences");
     if (b.evaluation !== undefined && (!optionalNumber(b.evaluation.depth, 0, 99) || !optionalNumber(b.evaluation.alternativeDepth, 0, 99) || typeof b.evaluation.complete !== "boolean")) throw Error("Invalid blunder evaluation");
     const test = new Chess(b.fen);

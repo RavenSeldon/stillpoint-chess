@@ -170,7 +170,7 @@ export class App {
   private openingRecorded = false;
   private openingFeedback = "";
   private openingLastSan = "";
-  private decisionReview: { reviewIndex: number; lineIndex: number; step: number } | null = null;
+  private decisionReview: { reviewPly: number; lineIndex: number; step: number } | null = null;
   private decisionView = false;
   private analyzing = false;
   private analysisProgress = "";
@@ -265,7 +265,10 @@ export class App {
         this.stopGymInterval();
         this.engine.cancel();
         this.thinking = false;
+        this.analyzing = false;
+        this.analysisProgress = "";
         this.revision++;
+        if (this.view === "play") this.updatePlayFeedback();
         this.save().catch(console.error);
       } else {
         if (this.view === "visualize" && this.sprintStarted)
@@ -458,6 +461,8 @@ export class App {
     this.revision++;
     this.engine.cancel();
     this.thinking = false;
+    this.analyzing = false;
+    this.analysisProgress = "";
     this.stopClock();
     this.stopGymInterval();
     if (view === "play" && this.playSnapshot) {
@@ -835,7 +840,7 @@ export class App {
     this.switchView(recommendation.target);
   }
   private decisionEntry() {
-    return this.decisionReview ? this.reviews[this.decisionReview.reviewIndex] || null : null;
+    return this.decisionReview ? this.reviews.find((review) => review.ply === this.decisionReview!.reviewPly) || null : null;
   }
   private decisionLine() {
     const entry = this.decisionEntry();
@@ -885,6 +890,23 @@ export class App {
     return `<details class="match-memory"><summary>Match memory <span>${this.state.matchMemories.length}</span></summary><p class="helper">Reopen saved comparisons and alternatives locally. Opening a memory never reruns Stockfish.</p>${memories}</details>`;
   }
 
+  private playFeedbackHtml() {
+    const result = this.gameResult || this.game.result();
+    const moveList = this.game.history
+      .map((move, index) => `<button class="move-chip" data-replay="${index + 1}" aria-label="View position after move ${index + 1}">${index % 2 === 0 ? Math.floor(index / 2) + 1 + ". " : ""}${esc(move.san)}</button>`)
+      .join("");
+    return `<div class="section-rule"></div><h3>Coach’s observation</h3><p class="coach-box">${esc(this.coachMessage || "After your move, local Stockfish compares your move with its preferred continuation from the same position, under identical search limits. Evaluations are estimates, not explanations of human intent.")}</p>${this.analyzing ? `<p class="coach-box"><span id="analysis-progress">${esc(this.analysisProgress)}</span></p><div class="button-row">${btn("analyze-cancel", "Stop analysis")}</div>` : ""}${this.decisionHtml()}${result && this.reviews.length < this.game.history.filter((move) => move.before.split(" ")[1] === this.player).length && !this.analyzing ? `<div class="button-row">${btn("analyze-game", this.reviews.length ? "Resume analysis" : "Analyze this game")}</div><p class="helper">Runs the same comparison the live coach uses, for every move you played. Completed moves are kept; nothing leaves this device.</p>` : ""}${this.state.settings.guidance && this.coachLesson ? `<p class="coach-preferred" lang="${esc(languageTags[this.state.settings.language])}"><b>Preferred move, in plain language:</b> ${esc(this.coachLesson)}</p>` : ""}${this.latestMoveLesson()}<div class="section-rule"></div><h3>Move record</h3><div class="move-history">${moveList || '<span class="muted">The first move is yours.</span>'}</div>${result ? `<p class="result-line">Game ended: ${result}</p>` : ""}${this.reviewHtml()}${this.matchMemoryHtml()}`;
+  }
+
+  /** Background coaching must never replace the board or pending move controls. */
+  private updatePlayFeedback() {
+    const region = $("play-feedback");
+    if (!region) return;
+    region.innerHTML = this.playFeedbackHtml();
+    this.wirePlay(true);
+    this.localizer.apply(region);
+  }
+
   // Play against the local Stockfish worker.
   private playHtml() {
     const result = this.gameResult || this.game.result();
@@ -919,7 +941,7 @@ export class App {
    <label class="check-line"><input id="coach-toggle" type="checkbox" ${this.coach ? "checked" : ""}> Live coach · experimental search evaluation</label>`;
     const side = this.beginnerGuide() + this.panel(
       "Your table",
-      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}</div><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div class="section-rule"></div><h3>Coach’s observation</h3><p class="coach-box">${esc(this.coachMessage || "After your move, local Stockfish compares your move with its preferred continuation from the same position, under identical search limits. Evaluations are estimates, not explanations of human intent.")}</p>${this.analyzing ? `<p class="coach-box"><span id="analysis-progress">${esc(this.analysisProgress)}</span></p><div class="button-row">${btn("analyze-cancel", "Stop analysis")}</div>` : ""}${this.decisionHtml()}${result && this.reviews.length < this.game.history.filter((move) => move.before.split(" ")[1] === this.player).length && !this.analyzing ? `<div class="button-row">${btn("analyze-game", this.reviews.length ? "Resume analysis" : "Analyze this game")}</div><p class="helper">Runs the same comparison the live coach uses, for every move you played. Completed moves are kept; nothing leaves this device.</p>` : ""}${this.state.settings.guidance && this.coachLesson ? `<p class="coach-preferred" lang="${esc(languageTags[this.state.settings.language])}"><b>Preferred move, in plain language:</b> ${esc(this.coachLesson)}</p>` : ""}${this.latestMoveLesson()}<div class="section-rule"></div><h3>Move record</h3><div class="move-history">${moveList || '<span class="muted">The first move is yours.</span>'}</div>${result ? `<p class="result-line">Game ended: ${result}</p>` : ""}${this.reviewHtml()}${this.matchMemoryHtml()}`,
+      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}</div><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div id="play-feedback">${this.playFeedbackHtml()}</div>`,
       "PRACTICE AGAINST THE ENGINE",
     );
     return this.layout(
@@ -1000,8 +1022,11 @@ export class App {
   private finishGame(text: string) {
     this.stopClock();
     this.status = text;
+    this.revision++;
     this.engine.cancel();
     this.thinking = false;
+    this.analyzing = false;
+    this.analysisProgress = "";
     this.rememberedReview = false;
     if (this.gameSaved) return;
     this.gameSaved = true;
@@ -1200,14 +1225,25 @@ export class App {
       side = this.player;
     let rec;
     try {
-      rec = this.game.move(uciOrSan);
+      // Invalid input is not a new decision: preserve useful background work.
+      new Chess(before).move(uciOrSan);
     } catch (e) {
       this.announce((e as Error).message);
       return;
     }
+    if (this.analyzing) {
+      this.revision++;
+      this.engine.cancel();
+      this.analyzing = false;
+      this.analysisProgress = "";
+    }
+    rec = this.game.move(uciOrSan);
+    const afterFen = this.game.fen();
+    const playedPly = this.game.history.length;
+    const game = this.game;
     const exerciseId = this.playMode === "endgame" ? `endgame:${this.endgameId}` : "play:local";
     this.expose(before, exerciseId, "game");
-    this.expose(this.game.fen(), exerciseId, "game");
+    this.expose(afterFen, exerciseId, "game");
     this.lastArrow = null;
     this.coachLesson = "";
     this.decisionReview = null;
@@ -1217,39 +1253,6 @@ export class App {
       this.clocks[side === "w" ? 0 : 1] += this.increment;
     this.render();
     this.savePracticeRecovery();
-    const rev = ++this.revision;
-    if (this.coach) {
-      this.thinking = true;
-      try {
-        const graded = await this.gradePlayerMove(before, rec, this.game.fen(), rev);
-        if (rev !== this.revision || !graded) return;
-        const { entry, bestScore, playedScore } = graded;
-        entry.ply = this.game.history.length;
-        this.reviews = [...this.reviews.filter((review) => review.ply !== entry.ply), entry].sort((a, b) => a.ply - b.ply);
-        this.rememberedReview = false;
-        this.coachMessage = entry.unverified
-          ? `Limited evidence: the search stayed shallow, so no confident classification. Stockfish’s first choice was ${entry.best || "none"}; both continuations were compared from your position under identical limits.`
-          : `${entry.grade} · estimated −${entry.loss.toFixed(1)} percentage points · ${moveAccuracy(entry.loss).toFixed(0)}% estimated move accuracy. Preferred ${entry.best || "none"} (${scoreText(bestScore, side)}); after ${rec.san}: ${scoreText(playedScore, side)}.`;
-        if (entry.best) {
-          const language = this.state.settings.language;
-          const preferred = explainMove(before, entry.best, language);
-          this.coachLesson = `${preferred.reading} ${preferred.reasons.join(" ")} ${lessonCopy[language].preferredSuffix}`;
-        }
-        if (entry.bestUci && entry.bestUci !== rec.uci) {
-          this.decisionReview = { reviewIndex: this.reviews.findIndex((review) => review.ply === entry.ply), lineIndex: 0, step: 0 };
-          this.decisionView = false;
-          if (!entry.unverified && entry.grade === "Blunder") this.captureBlunder(before, rec.san, entry.bestUci, entry);
-        }
-        this.announce(this.coachMessage);
-      } catch (e) {
-        if (rev !== this.revision) return;
-        this.coachMessage =
-          "Coach analysis interrupted; game moves remain valid.";
-      } finally {
-        if (rev === this.revision) this.thinking = false;
-      }
-    }
-    if (rev !== this.revision) return;
     const result = this.game.result();
     if (result) {
       this.gameResult = result;
@@ -1258,31 +1261,87 @@ export class App {
       return;
     }
     this.render();
-    await this.engineMove();
+    const reply = await this.engineMove();
+    const originalMove = this.game.history[playedPly - 1];
+    if (
+      reply?.game === game &&
+      reply.revision === this.revision &&
+      this.coach &&
+      !this.gameResult &&
+      this.game.turn === this.player &&
+      this.game.history.length === playedPly + 1 &&
+      originalMove?.uci === rec.uci &&
+      originalMove.before === before
+    )
+      void this.coachPlayedMove(before, rec, afterFen, playedPly, side);
   }
-  private async engineMove() {
+
+  /** Optional coaching runs after the opponent and never holds the board hostage. */
+  private async coachPlayedMove(before: string, rec: { uci: string; san: string }, afterFen: string, playedPly: number, side: Color) {
+    const rev = ++this.revision;
+    this.analyzing = true;
+    this.analysisProgress = `Coach is reviewing ${rec.san}. You can make your next move when ready.`;
+    this.updatePlayFeedback();
+    try {
+      const graded = await this.gradePlayerMove(before, rec, afterFen, rev);
+      if (rev !== this.revision || !graded) return;
+      const { entry, bestScore, playedScore } = graded;
+      entry.ply = playedPly;
+      this.reviews = [...this.reviews.filter((review) => review.ply !== entry.ply), entry].sort((a, b) => a.ply - b.ply);
+      this.rememberedReview = false;
+      this.coachMessage = entry.unverified
+        ? `Limited evidence: the search stayed shallow, so no confident classification. Stockfish’s first choice was ${entry.best || "none"}; both continuations were compared from your position under identical limits.`
+        : `${entry.grade} · estimated −${entry.loss.toFixed(1)} percentage points · ${moveAccuracy(entry.loss).toFixed(0)}% estimated move accuracy. Preferred ${entry.best || "none"} (${scoreText(bestScore, side)}); after ${rec.san}: ${scoreText(playedScore, side)}.`;
+      if (entry.best) {
+        const language = this.state.settings.language;
+        const preferred = explainMove(before, entry.best, language);
+        this.coachLesson = `${preferred.reading} ${preferred.reasons.join(" ")} ${lessonCopy[language].preferredSuffix}`;
+      }
+      if (entry.bestUci && entry.bestUci !== rec.uci) {
+        const exploringDecision = this.decisionView && this.decisionEntry() !== null;
+        if (!exploringDecision) {
+          this.decisionReview = { reviewPly: entry.ply, lineIndex: 0, step: 0 };
+          this.decisionView = false;
+        }
+        if (!entry.unverified && entry.grade === "Blunder") this.captureBlunder(before, rec.san, entry.bestUci, entry);
+      }
+      this.announce(this.coachMessage);
+    } catch {
+      if (rev === this.revision) this.coachMessage = "Coach analysis interrupted; game moves remain valid.";
+    } finally {
+      if (rev === this.revision) {
+        this.analyzing = false;
+        this.analysisProgress = "";
+        this.updatePlayFeedback();
+        this.savePracticeRecovery();
+      }
+    }
+  }
+
+  private async engineMove(): Promise<{ revision: number; game: Chess } | null> {
     if (
       this.thinking ||
       this.gameResult ||
       this.game.result() ||
       this.game.turn === this.player
     )
-      return;
-    const fen = this.game.fen(),
+      return null;
+    const game = this.game,
+      fen = game.fen(),
       rev = ++this.revision;
     this.thinking = true;
     this.render();
     try {
       const move = await this.engine.getBestMove(fen, this.depth);
-      if (rev !== this.revision || !move) return;
-      const rec = this.game.move(move);
-      this.expose(this.game.fen(), this.playMode === "endgame" ? `endgame:${this.endgameId}` : "play:local", "game");
+      if (rev !== this.revision || !move || this.game !== game || game.fen() !== fen) return null;
+      const rec = game.move(move);
+      this.expose(game.fen(), this.playMode === "endgame" ? `endgame:${this.endgameId}` : "play:local", "game");
       this.lastArrow = null;
       this.status = `Engine played ${rec.san}`;
       this.announce(this.status);
       if (this.selectedTime !== "zen")
         this.clocks[this.player === "w" ? 1 : 0] += this.increment;
-      const result = this.game.result();
+      const result = game.result();
       if (result) {
         this.gameResult = result;
         this.finishGame("Game over");
@@ -1290,11 +1349,14 @@ export class App {
       this.thinking = false;
       this.render();
       this.savePracticeRecovery();
+      return !this.gameResult && rev === this.revision ? { revision: rev, game } : null;
     } catch (e) {
-      if (rev !== this.revision) return;
-      this.thinking = false;
-      this.status = "Engine unavailable; retry by starting a new game";
-      this.render();
+      if (rev === this.revision) {
+        this.thinking = false;
+        this.status = "Engine unavailable; retry by starting a new game";
+        this.render();
+      }
+      return null;
     }
   }
   private openMatchMemory(id: string) {
@@ -1330,21 +1392,23 @@ export class App {
     this.render();
     this.savePracticeRecovery();
   }
-  private wirePlay() {
+  private wirePlay(feedbackOnly = false) {
     const reviewing = Boolean(this.decisionView && this.decisionReview && this.decisionEntry());
     const entry = this.decisionEntry();
     const line = this.decisionLine();
-    const nextUci = reviewing && line && this.decisionReview ? line.pvUci[this.decisionReview.step] : undefined;
-    const arrowUci = nextUci || (reviewing && !line ? entry?.bestUci : null);
-    this.boardRender(
-      reviewing ? this.decisionPosition() : this.game,
-      !reviewing && !this.thinking && !this.gameResult && this.game.turn === this.player,
-      {
-        onMove: (uci: string) => this.makePlayMove(uci),
-        arrow: arrowUci ? { uci: arrowUci, color: "green" as const } : null,
-      },
-    );
-    this.bind("beginner-e4", () => this.makePlayMove("e4"));
+    if (!feedbackOnly) {
+      const nextUci = reviewing && line && this.decisionReview ? line.pvUci[this.decisionReview.step] : undefined;
+      const arrowUci = nextUci || (reviewing && !line ? entry?.bestUci : null);
+      this.boardRender(
+        reviewing ? this.decisionPosition() : this.game,
+        !reviewing && !this.thinking && !this.gameResult && this.game.turn === this.player,
+        {
+          onMove: (uci: string) => this.makePlayMove(uci),
+          arrow: arrowUci ? { uci: arrowUci, color: "green" as const } : null,
+        },
+      );
+      this.bind("beginner-e4", () => this.makePlayMove("e4"));
+    }
     this.bind("decision-show", () => {
       this.decisionView = true;
       if (this.decisionReview) this.decisionReview.step = 0;
@@ -1397,14 +1461,15 @@ export class App {
         const reviewIndex = Number(node.dataset.decision);
         const selected = this.reviews[reviewIndex];
         if (!selected?.bestUci) return;
-        this.decisionReview = { reviewIndex, lineIndex: 0, step: 0 };
+        this.decisionReview = { reviewPly: selected.ply, lineIndex: 0, step: 0 };
         this.decisionView = true;
         this.announce(`Showing alternatives before ${selected.played}`);
         this.render();
       }),
     );
     document.querySelectorAll<HTMLButtonElement>("[data-memory]").forEach((button) => button.addEventListener("click", () => this.openMatchMemory(button.dataset.memory!)));
-    this.onChange("guide-language", (value) => this.setLessonLanguage(value));
+    if (!feedbackOnly) {
+      this.onChange("guide-language", (value) => this.setLessonLanguage(value));
     this.onChange("side-choice", (s) => {
       this.player =
         s === "random" ? (Math.random() < 0.5 ? "w" : "b") : (s as Color);
@@ -1439,6 +1504,8 @@ export class App {
       this.revision++;
       this.engine.cancel();
       this.thinking = false;
+      this.analyzing = false;
+      this.analysisProgress = "";
       if (this.game.history.length) {
         this.game.undo();
         if (this.game.turn !== this.player) this.game.undo();
@@ -1494,6 +1561,7 @@ export class App {
           : new Chess().loadPgn(data);
         this.revision++;
         this.engine.cancel();
+        this.thinking = false;
         this.game = game;
         this.gameResult = game.result();
         this.gameSaved = false;
@@ -1531,6 +1599,7 @@ export class App {
       const input = $("move-input") as HTMLInputElement | null;
       if (input) this.makePlayMove(input.value);
     });
+    }
     document.querySelectorAll("[data-replay]").forEach((node) =>
       node.addEventListener("click", () => {
         const count = Number((node as HTMLElement).dataset.replay),
@@ -2208,7 +2277,7 @@ export class App {
     fen: string,
     best: string,
     attempt: string,
-  ): Promise<{ mode: "exact" | "mate" | "equivalent" | "wrong" | "unverified" | "illegal"; san?: string; verification?: "rules" | "stockfish" }> {
+  ): Promise<{ mode: "exact" | "mate" | "equivalent" | "wrong" | "unverified" | "illegal"; san?: string; demonstratedPattern?: NonNullable<ReturnType<typeof classifyPattern>>; verification?: "rules" | "stockfish" }> {
     const test = new Chess(fen);
     let got;
     try {
@@ -2216,9 +2285,10 @@ export class App {
     } catch {
       return { mode: "illegal" };
     }
-    if (got.san.replace(/[+#]$/, "") === best.replace(/[+#]$/, "")) return { mode: "exact", san: got.san };
+    const demonstratedPattern = classifyPattern(fen, got.uci) || undefined;
+    if (got.san.replace(/[+#]$/, "") === best.replace(/[+#]$/, "")) return { mode: "exact", san: got.san, demonstratedPattern };
     const outcome = test.result();
-    if (outcome && outcome !== "1/2-1/2") return { mode: "mate", san: got.san };
+    if (outcome && outcome !== "1/2-1/2") return { mode: "mate", san: got.san, demonstratedPattern };
     const bestGame = new Chess(fen);
     bestGame.move(best);
     const bestOutcome = bestGame.result();
@@ -2232,7 +2302,7 @@ export class App {
       if (rev !== this.revision || !comparableAnalysisSet([afterBest, afterGot])) return { mode: "unverified", san: got.san };
       const winBest = cpToWinProbability(scoreForSide(afterBest.score, mover));
       const winGot = cpToWinProbability(scoreForSide(afterGot.score, mover));
-      return { mode: winGot >= winBest - 3 ? "equivalent" : "wrong", san: got.san, verification: "stockfish" };
+      return { mode: winGot >= winBest - 3 ? "equivalent" : "wrong", san: got.san, demonstratedPattern, verification: "stockfish" };
     } catch {
       return { mode: "unverified" };
     }
@@ -2345,6 +2415,7 @@ export class App {
             t.feedback = "That move is illegal here. This input error is not counted as a chess misunderstanding.";
           } else {
             const success = verdict.mode === "exact" || verdict.mode === "mate" || verdict.mode === "equivalent";
+            const motifDemonstrated = success && verdict.demonstratedPattern === t.puzzle.pattern;
             const outcome: AttemptOutcome = verdict.mode === "unverified" ? "unverified" : verdict.mode === "wrong" ? "unsuccessful" : active.answerRevealed || active.priorOutcome === "assisted" || active.priorOutcome === "revealed" ? "assisted" : active.incorrectAttempts || active.priorOutcome === "unsuccessful" ? "corrected" : "independent";
             t.completed = true;
             const verification: VerificationStatus = verdict.mode === "mate" ? "rules" : verdict.mode === "equivalent" ? "stockfish" : verdict.mode === "wrong" ? verdict.verification || "stockfish" : verdict.mode === "unverified" ? "unverified" : "stored";
@@ -2353,18 +2424,20 @@ export class App {
               novelty: t.novelty,
               transferType: t.novelty === "new" ? "cued-transfer" : t.novelty === "unestablished" ? "cued-transfer" : "familiar-practice",
               sourceExerciseId: t.originId,
-              engineVerification: verification,
+              engineVerification: verification, demonstratedPattern: verdict.demonstratedPattern,
             });
-            if (success && outcome === "independent" && t.novelty === "new") {
+            if (motifDemonstrated && outcome === "independent" && t.novelty === "new") {
               const origin = this.state.blunders.find((item) => item.id === t.originId);
               if (origin) origin.needsTransfer = false;
             }
             t.showLesson = success || t.showLesson;
             t.feedback = outcome === "unverified"
               ? `${verdict.san} is legal, but comparable engine evidence is unavailable. It has not been marked wrong.`
-              : success
-                ? `${verdict.mode === "mate" ? `Verified by the rules: ${verdict.san} also delivers checkmate.` : verdict.mode === "equivalent" ? `Verified equivalent: ${verdict.san} holds under comparable search limits.` : `Correct: ${t.puzzle.best}.`} ${outcome === "independent" && t.novelty === "new" ? "Independent transfer is confirmed in this observed-new position." : outcome === "independent" && t.novelty === "unestablished" ? "Solved independently; novelty remains unestablished, so this is not claimed as proven transfer." : outcome === "independent" ? "Independent familiar-position practice recorded; this is not a new-position transfer measurement." : `${outcomeLabel(outcome)} practice is recorded separately from independent transfer.`}`
-                : `${verdict.san} is legal, but the verified idea is still available. Your first response is recorded; retry without erasing it.`;
+              : success && !motifDemonstrated
+                ? `${verdict.san} is a successful engine-equivalent decision, but it does not demonstrate the target ${patternLabels[t.puzzle.pattern]}. No motif-specific transfer credit is claimed.`
+                : success
+                  ? `${verdict.mode === "mate" ? `Verified by the rules: ${verdict.san} also delivers checkmate.` : verdict.mode === "equivalent" ? `Verified equivalent: ${verdict.san} holds under comparable search limits.` : `Correct: ${t.puzzle.best}.`} ${outcome === "independent" && t.novelty === "new" ? "Independent transfer is confirmed in this observed-new position." : outcome === "independent" && t.novelty === "unestablished" ? "Solved independently; novelty remains unestablished, so this is not claimed as proven transfer." : outcome === "independent" ? "Independent familiar-position practice recorded; this is not a new-position transfer measurement." : `${outcomeLabel(outcome)} practice is recorded separately from independent transfer.`}`
+                  : `${verdict.san} is legal, but the verified idea is still available. Your first response is recorded; retry without erasing it.`;
             this.saveSoon();
           }
           this.announce(t.feedback);
@@ -2431,23 +2504,26 @@ export class App {
           this.blunderFeedback = "That move is illegal here. This input error is not evidence of misunderstanding; try a legal destination.";
         } else {
           const success = verdict.mode === "exact" || verdict.mode === "mate" || verdict.mode === "equivalent";
+          const motifDemonstrated = success && b.pattern !== undefined && verdict.demonstratedPattern === b.pattern;
           const outcome: AttemptOutcome = verdict.mode === "unverified" ? "unverified" : verdict.mode === "wrong" ? "unsuccessful" : active.answerRevealed || active.priorOutcome === "assisted" || active.priorOutcome === "revealed" ? "assisted" : active.incorrectAttempts || active.priorOutcome === "unsuccessful" ? "corrected" : "independent";
           if (verdict.mode === "wrong") active.incorrectAttempts++;
           let kind = memoryReviewKind(freshSrs(), active.startedAt);
           if (outcome === "independent" || outcome === "corrected" || outcome === "assisted" || outcome === "unsuccessful") kind = this.scheduleBlunder(b, outcome, active.startedAt);
           const verification: VerificationStatus = verdict.mode === "mate" ? "rules" : verdict.mode === "equivalent" ? "stockfish" : verdict.mode === "wrong" ? verdict.verification || "stockfish" : verdict.mode === "unverified" ? "unverified" : "stored";
-          this.completeAttempt(active, "tactics", outcome, b.id, { reviewKind: kind, novelty: "exact", transferType: "exact-recall", engineVerification: verification });
+          this.completeAttempt(active, "tactics", outcome, b.id, { reviewKind: kind, novelty: "exact", transferType: "exact-recall", engineVerification: verification, demonstratedPattern: verdict.demonstratedPattern });
           this.blunderCompletion = { attemptId: active.id, outcome };
           this.blunderShowLesson = success;
-          if (success && outcome === "independent" && b.pattern) {
+          if (motifDemonstrated && outcome === "independent" && b.pattern) {
             b.needsTransfer = true;
             this.transferOffer = this.findTransfer(b);
           }
           this.blunderFeedback = outcome === "unverified"
             ? `${verdict.san} is legal, but the search did not provide comparable evidence. No failure or mastery has been recorded.`
-            : success
-              ? `${verdict.mode === "mate" ? `Verified by the rules: ${verdict.san} also delivers checkmate.` : verdict.mode === "equivalent" ? `Verified equivalent: ${verdict.san} holds under comparable search limits.` : `Correct: ${b.best}.`} ${outcome === "independent" ? kind === "reinforcement" ? "Same-session reinforcement recorded; the long-term interval is unchanged." : "Independent repair recorded. The lesson below explains the concrete resource." : `${outcomeLabel(outcome)} completion recorded; independent reassessment is still needed.`}`
-              : `${verdict.san} is legal, but it misses the verified objective. Your first response is preserved. Retry from the original position when ready.`;
+            : success && b.pattern && !motifDemonstrated
+              ? `${verdict.san} is a successful engine-equivalent decision, but it does not demonstrate the target ${patternLabels[b.pattern]}. No motif-specific competency credit is claimed.`
+              : success
+                ? `${verdict.mode === "mate" ? `Verified by the rules: ${verdict.san} also delivers checkmate.` : verdict.mode === "equivalent" ? `Verified equivalent: ${verdict.san} holds under comparable search limits.` : `Correct: ${b.best}.`} ${outcome === "independent" ? kind === "reinforcement" ? "Same-session reinforcement recorded; the long-term interval is unchanged." : "Independent repair recorded. The lesson below explains the concrete resource." : `${outcomeLabel(outcome)} completion recorded; independent reassessment is still needed.`}`
+                : `${verdict.san} is legal, but it misses the verified objective. Your first response is preserved. Retry from the original position when ready.`;
           this.saveSoon();
         }
         this.announce(this.blunderFeedback);

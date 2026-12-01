@@ -141,6 +141,10 @@ export const contentZh: Record<string, string> = {
   "The pawn advance attacks the d6 bishop and the f6 knight at once; Black cannot save both. Pawn forks are easy to overlook because pawns feel small.": "兵推进后同时攻击 d6 象与 f6 马；黑方无法二者兼得。兵看似微小，兵叉却很容易被忽略。",
   "The royal fork": "王车双重攻击",
   "The knight checks the king from c7 while attacking the a8 rook; the check forces the issue and the rook is lost.": "马在 c7 将军，同时攻击 a8 车；将军迫使对方应对，车因此丢失。",
+  "The knight must stay": "必须留守的马",
+  "The bishop on b5 attacks the c6 knight, which cannot leave the diagonal without exposing the e8 king. This is an absolute pin; any further gain still requires calculation.": "b5 象攻击 c6 马；这匹马若离开斜线，就会暴露 e8 王。这是绝对牵制；此后能否得子仍需具体计算。",
+  "A pin from the other side": "黑方形成的牵制",
+  "The bishop on b4 pins the c3 knight to the e1 king along the b4–e1 diagonal. Moving that knight off the line would be illegal while the pin remains.": "b4 象沿 b4–e1 斜线把 c3 马牵制在 e1 王上。牵制存在时，这匹马离开这条线路就是不合法的。",
 
   "Fool’s Mate missed": "错过愚人杀",
   "The queen reaches h4 with check along the diagonal to e1. White’s f- and g-pawn advances have exposed the king, and there is no legal answer to this check.": "后沿斜线到 h4 将军，直指 e1 的王。白方过早推进 f 兵和 g 兵，暴露了王；此时没有任何合法着法能解除将军。",

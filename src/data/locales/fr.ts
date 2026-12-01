@@ -141,6 +141,10 @@ export const contentFr: Record<string, string> = {
   "The pawn advance attacks the d6 bishop and the f6 knight at once; Black cannot save both. Pawn forks are easy to overlook because pawns feel small.": "L’avance du pion attaque à la fois le fou d6 et le cavalier f6 ; les Noirs ne peuvent sauver les deux. Les fourchettes de pion passent facilement inaperçues.",
   "The royal fork": "La fourchette royale",
   "The knight checks the king from c7 while attacking the a8 rook; the check forces the issue and the rook is lost.": "Le cavalier donne échec au roi depuis c7 tout en attaquant la tour a8 ; l’échec force la décision et la tour est perdue.",
+  "The knight must stay": "Le cavalier doit rester",
+  "The bishop on b5 attacks the c6 knight, which cannot leave the diagonal without exposing the e8 king. This is an absolute pin; any further gain still requires calculation.": "Le fou en b5 attaque le cavalier c6, qui ne peut quitter la diagonale sans exposer le roi e8. C’est un clouage absolu ; tout gain ultérieur demande encore du calcul.",
+  "A pin from the other side": "Un clouage par les Noirs",
+  "The bishop on b4 pins the c3 knight to the e1 king along the b4–e1 diagonal. Moving that knight off the line would be illegal while the pin remains.": "Le fou en b4 cloue le cavalier c3 au roi e1 sur la diagonale b4–e1. Tant que ce clouage demeure, retirer ce cavalier de la ligne serait illégal.",
 
   "Fool’s Mate missed": "Mat du fou manqué",
   "The queen reaches h4 with check along the diagonal to e1. White’s f- and g-pawn advances have exposed the king, and there is no legal answer to this check.": "La dame rejoint h4 par la diagonale et donne l’échec au roi en e1. Les poussées des pions f et g ont exposé le roi blanc, et aucun coup légal ne peut parer cet échec.",

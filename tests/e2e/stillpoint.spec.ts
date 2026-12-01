@@ -266,7 +266,7 @@ test("guidance dismissal persists without disabling play and can be reversed", a
   await expect(page.getByText(/Engine played/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".move-lesson")).toHaveCount(0);
   await expect(page.locator(".coach-preferred")).toHaveCount(0);
-  await expect(page.locator(".coach-box")).toContainText("Preferred");
+  await expect(page.locator(".coach-box").filter({ hasText: "Preferred" })).toBeVisible();
 
   await page.getByRole("button", { name: "Data & Privacy" }).click();
   await expect(page.locator("#setting-guidance")).not.toBeChecked();
@@ -519,10 +519,10 @@ test("Learning Path measures independent recall, retention, and transfer honestl
           const state = read.result;
           state.blunders.push({ id: "own", fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1", bad: "Re2", best: "Re8#", solved: 1, starter: false, title: "Back-rank lesson", timestamp: now - 5 * DAY, intervalDays: 3, nextDueTimestamp: now - DAY });
           state.learning.push(
-            { id: "e1", area: "openings", correct: true, key: "italian", timestamp: now - DAY },
-            { id: "e2", area: "openings", correct: true, key: "french#assisted", timestamp: now - DAY },
-            { id: "e3", area: "tactics", correct: true, key: "own", timestamp: now - 2 * DAY },
-            { id: "e4", area: "tactics", correct: true, key: "transfer:fork", timestamp: now - DAY, outcome: "independent", novelty: "new", transferType: "cued-transfer" },
+            { id: "e1", area: "openings", correct: true, key: "italian", timestamp: now - DAY, outcome: "independent" },
+            { id: "e2", area: "openings", correct: true, key: "french#assisted", timestamp: now - DAY, outcome: "assisted" },
+            { id: "e3", area: "tactics", correct: true, key: "own", timestamp: now - 2 * DAY, outcome: "independent" },
+            { id: "e4", area: "tactics", correct: true, key: "transfer:fork", timestamp: now - DAY, outcome: "independent", novelty: "new", transferType: "cued-transfer", demonstratedPattern: "fork" },
           );
           const tx = db.transaction("state", "readwrite");
           tx.objectStore("state").put(state, "current");

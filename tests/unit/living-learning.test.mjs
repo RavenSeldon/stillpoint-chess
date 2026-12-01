@@ -143,3 +143,33 @@ test("endgame drill completion cannot claim gameplay integration", () => {
   assert.equal(competency.state, "Independent");
   assert.notEqual(competency.state, "Integrated");
 });
+
+test("engine-equivalent tactical success needs demonstrated geometry for motif credit", () => {
+  const state = freshState();
+  state.blunders = [{ id: "own", fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1", bad: "Re2", best: "Re8#", solved: 1, starter: false, title: "own", pattern: "mate-one" }];
+  state.learning = [attempt("independent", "own", { area: "tactics" })];
+  let competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.mate-one");
+  assert.equal(competency.evidence, 1);
+  assert.equal(competency.independent, 0);
+  assert.equal(competency.state, "Introduced");
+  state.learning[0].demonstratedPattern = "mate-one";
+  competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.mate-one");
+  assert.equal(competency.independent, 1);
+  assert.equal(competency.state, "Independent");
+});
+
+
+test("aggregate transfer requires the same demonstrated motif as competency credit", () => {
+  const state = freshState();
+  state.learning = [attempt("independent", "transfer:transfer-pin-1", {
+    area: "tactics", novelty: "new", transferType: "cued-transfer",
+  })];
+  assert.deepEqual(buildLearningEvidence(state).transfer, { transferred: 0, attempts: 1, unestablished: 0 });
+  let competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.pin");
+  assert.equal(competency.independent, 0);
+  state.learning[0].demonstratedPattern = "pin";
+  assert.deepEqual(buildLearningEvidence(state).transfer, { transferred: 1, attempts: 1, unestablished: 0 });
+  competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.pin");
+  assert.equal(competency.independent, 1);
+  assert.equal(competency.transferred, 1);
+});
