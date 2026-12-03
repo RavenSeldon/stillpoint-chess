@@ -1,4 +1,5 @@
 import { due } from "../srs/scheduler.js";
+import { openingSrsEntries } from "../srs/keys.js";
 import type { LearningArea, LearningAttempt, SaveState } from "../storage/db.js";
 import { baseAttemptKey, independentSuccess, outcomeOf, understandingEvidence } from "./attempts.js";
 import { targetPatternForAttempt } from "./competencies.js";
@@ -98,7 +99,9 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
   const result = {} as Record<LearningArea, Evidence[]>;
   for (const area of skillOrder) result[area] = [];
   for (const attempt of state.learning) {
-    if (!understandingEvidence(attempt)) continue;
+    // Lesson evidence is interpreted by the competency projection, not added
+    // again to the legacy opening / Blunder Bank readiness aggregate.
+    if (attempt.lesson || !understandingEvidence(attempt)) continue;
     const outcome = outcomeOf(attempt);
     const value = outcome === "independent" ? 1 : outcome === "corrected" ? 0.7 : outcome === "assisted" ? 0.45 : 0;
     result[attempt.area].push({ value, weight: outcome === "assisted" ? 0.5 : 1, timestamp: attempt.timestamp });
@@ -108,7 +111,7 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
     result.play.push({ value: contextualGameValue(game), weight: 1, timestamp: game.date });
   }
 
-  for (const [key, srs] of Object.entries(state.srs)) {
+  for (const [key, srs] of openingSrsEntries(state.srs)) {
     const recorded = historyStats(state.learning, (attempt) => attempt.area === "openings" && (attempt.key === key || attempt.key === key + "#assisted"));
     const residualAttempts = Math.max(0, srs.attempts - recorded.attempts);
     if (residualAttempts > 0) {
@@ -139,7 +142,7 @@ function collectEvidence(state: LearningState): Record<LearningArea, Evidence[]>
 
 function recentChange(state: LearningState, area: LearningArea, now: number) {
   const events = [
-    ...state.learning.filter((attempt) => attempt.area === area && understandingEvidence(attempt)).map((attempt) => {
+    ...state.learning.filter((attempt) => !attempt.lesson && attempt.area === area && understandingEvidence(attempt)).map((attempt) => {
       const outcome = outcomeOf(attempt);
       return { timestamp: attempt.timestamp, value: outcome === "independent" ? 1 : outcome === "corrected" ? 0.7 : outcome === "assisted" ? 0.45 : 0 };
     }),
@@ -194,6 +197,11 @@ export function buildLearningEvidence(state: Pick<SaveState, "learning" | "blund
     state.blunders.filter((blunder) => !blunder.starter && blunder.timestamp !== undefined).map((blunder) => [blunder.id, blunder.timestamp!]),
   );
   for (const attempt of state.learning) {
+    // A content-addressed secondary record preserves conflicting raw evidence;
+    // only the conservatively selected primary record enters aggregate evidence.
+    // Curriculum lessons have their own competency projection and are not
+    // counted a second time as legacy openings, repairs, retention or transfer.
+    if (attempt.mergeConflictOf || attempt.lesson) continue;
     const outcome = outcomeOf(attempt);
     const key = baseAttemptKey(attempt.key);
     if (key.startsWith("transfer:")) {
@@ -258,7 +266,7 @@ export function buildLearningProfile(state: LearningState, now = Date.now()): Le
     recommendations.push(recommendationFor(area, skills.find((skill) => skill.id === area)!, key, reason));
   };
 
-  const dueOpening = Object.entries(state.srs).filter(([, srs]) => due(srs, now)).sort((a, b) => a[1].nextDueTimestamp - b[1].nextDueTimestamp)[0];
+  const dueOpening = openingSrsEntries(state.srs).filter(([, srs]) => due(srs, now)).sort((a, b) => a[1].nextDueTimestamp - b[1].nextDueTimestamp)[0];
   if (dueOpening) add("openings", dueOpening[0], "Due now for spaced review; revisit before adding new lines.");
   const personalBlunders = state.blunders.filter((blunder) =>
     !blunder.starter

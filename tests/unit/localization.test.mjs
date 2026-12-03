@@ -114,3 +114,48 @@ test("absolute-pin coaching and motif-credit limits translate dynamically", () =
     }
   }
 });
+
+
+test("v2 competency definitions and evidence copy are complete in all four locales", async () => {
+  const { competencies } = await import("../../dist/assets/core/learning/competencies.js");
+  const { competencyCopy, competencyText } = await import("../../dist/assets/ui/competency-copy.js");
+  for (const language of ["en", "zh", "fr", "nl"]) {
+    const copy = competencyCopy[language];
+    assert.ok(copy.intro.length > 40, language);
+    assert.ok(copy.legacySeparation.length > 30, language);
+    assert.ok(!competencyText(copy.independentPositions, { count: 2 }).includes("{count}"));
+    for (const definition of competencies) {
+      for (const source of [definition.name, definition.description, definition.successCriteria, definition.advancementEvidence, definition.reinforcement]) {
+        if (language !== "en") assert.notEqual(translateText(source, language), source, `${language}: ${source}`);
+      }
+    }
+  }
+});
+
+
+test("living-practice dictionaries have identical complete shapes in all four locales", async () => {
+  const { practiceCopy, practiceExtraCopy, practiceText } = await import("../../dist/assets/ui/practice-copy.js");
+  const { practiceGoals } = await import("../../dist/assets/core/learning/policy.js");
+  const shape = (value) => Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
+    item && typeof item === "object" ? shape(item) : typeof item,
+  ]));
+  const strings = (value) => Object.values(value).flatMap((item) => item && typeof item === "object" ? strings(item) : [item]);
+  for (const language of ["en", "zh", "fr", "nl"]) {
+    const copy = practiceCopy[language];
+    assert.deepEqual(shape(copy), shape(practiceCopy.en), language);
+    assert.deepEqual(shape(practiceExtraCopy[language]), shape(practiceExtraCopy.en), language);
+    assert.deepEqual(Object.keys(copy.goals), [...practiceGoals], language);
+    for (const text of [...strings(copy), ...strings(practiceExtraCopy[language])]) {
+      assert.equal(typeof text, "string", language);
+      assert.ok(text.trim().length > 0, language);
+    }
+    const progress = practiceText(copy.progress, { current: 2, total: 3, duration: copy.durations["15"] });
+    assert.ok(!/\{(?:current|total|duration)\}/.test(progress), `${language}: ${progress}`);
+    if (language !== "en") {
+      for (const key of ["heading", "intro", "begin", "resume", "guidance", "storageError", "returnBoard", "glance", "backupReminder"]) {
+        assert.notEqual(copy[key], practiceCopy.en[key], `${language}: ${key}`);
+      }
+      assert.notEqual(practiceExtraCopy[language].relatedLesson, practiceExtraCopy.en.relatedLesson, language);
+    }
+  }
+});

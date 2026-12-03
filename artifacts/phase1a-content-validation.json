@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-02T02:46:40.788Z",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Nxd4 is legal, captures an undefended knight, and gains three material points before any reply.",
+      "positionId": "transfer-hang-1"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "e5 creates a real double attack on d6 and f6. Nxe5 Nxe5 Bxe5 is legal, so the geometry does not guarantee material gain or preserve both targets.",
+      "positionId": "transfer-fork-1"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Nc7+ checks and attacks a8, but Qxc7 is legal. The geometry is real; forced rook loss is false. This reply alone does not prove the initial move is globally bad.",
+      "positionId": "transfer-fork-2"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Bb5 newly establishes the b5-c6-e8 absolute pin; no material gain is claimed.",
+      "positionId": "transfer-pin-1"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Nh5 is legal: the f6 knight is aligned with the queen, not absolutely pinned to the king.",
+      "positionId": "pin-relative-contrast"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Qxc4 captures an undefended bishop for an immediate three-point material gain; overall best play is not claimed.",
+      "positionId": "transfer-hang-2"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Along the declared Nc7+ Ke7 Nxa8 line, White wins the a8 rook. This is not a claim that Ke7 is forced or that Nc7+ is globally best.",
+      "positionId": "fork-royal-apply"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Bb4 newly establishes the b4-c3-e1 absolute pin; no further gain is asserted.",
+      "positionId": "transfer-pin-2"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Qxb4 immediately wins an undefended bishop; no best-move claim is made.",
+      "positionId": "assess-loose-new"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Qxa3 immediately wins an undefended rook; no best-move claim is made.",
+      "positionId": "assess-loose-new-2"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Bxg5 immediately wins an undefended knight; no best-move claim is made.",
+      "positionId": "assess-capture-loose-3"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Nf5 demonstrates fork geometry. Qg5+ is a legal forcing reply, not by itself proof that Nf5 is unsound.",
+      "positionId": "assess-fork-new"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Be4 demonstrates fork geometry. Qg7+ is a legal forcing reply, not by itself proof that Be4 is unsound.",
+      "positionId": "assess-fork-new-2"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Re1 attacks e7 and h1. Rxe1 is a legal reply and a reflection prompt, not a proof of global unsoundness.",
+      "positionId": "assess-fork-reserve-3"
+    },
+    {
+      "code": "verified-alternative-observation",
+      "message": "Bxb7 is a verified loose-material observation. It receives alternative-observation credit, not target-pin credit.",
+      "positionId": "assess-pin-new"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Bb5 establishes the target pin. Bxb7 is separately accepted as verified loose-material geometry; neither observation is a best-move claim.",
+      "positionId": "assess-pin-new"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Ra1 newly establishes the a1-a7-a8 absolute pin; no material gain is claimed.",
+      "positionId": "assess-pin-new-2"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Bd5 newly establishes the d5-f7-g8 absolute pin; overall soundness is not assessed.",
+      "positionId": "assess-pin-reserve-3"
+    },
+    {
+      "code": "intentionally-narrow-claim",
+      "message": "Qf6 newly establishes the f6-g7-h8 absolute pin; overall soundness is not assessed.",
+      "positionId": "assess-pin-reserve-4"
+    }
+  ],
+  "checkedPositions": 24,
+  "checkedExercises": 24
+}

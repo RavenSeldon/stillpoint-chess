@@ -129,7 +129,7 @@ test("learning path records distinct practice attempts and opens a recommendatio
   await expect(page.locator(".activity-row")).toHaveCount(2);
   await expect(page.locator(".activity-row").last()).toContainText("Square Color · a1");
   await expect(page.locator(".skill-row").filter({ hasText: "Visualization" })).toContainText("Strength");
-  await page.getByRole("button", { name: "Open visualization" }).click();
+  await page.locator(".recommendation-card button").first().click();
   await expect(page.getByRole("heading", { name: "Visualization Gym" })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -438,15 +438,17 @@ test("Today opens a real recommendation and resumes an unfinished practice", asy
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "One useful move is enough." })).toBeVisible();
   await expect(page.locator(".today-focus .btn.primary")).toHaveCount(1);
-  await expect(page.locator("#today-start")).toHaveText("Enter the practice board");
+  await expect(page.locator("#today-start")).toHaveText("Begin this practice");
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 
+  await page.locator("#today-goal").selectOption("play");
+  await page.locator("#today-duration").selectOption("5");
   await page.locator("#today-start").click();
   await expect(page.getByRole("heading", { name: "The Practice Board" })).toBeVisible();
   await page.getByRole("button", { name: "Try 1. e4", exact: true }).click();
   await expect(page.getByText(/Engine played/).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(page.locator("#today-focus-title")).toHaveText("Return to your board");
+  await expect(page.locator("#today-focus-title")).toHaveText("A focused free game");
   await page.locator("#today-start").click();
   await expect(page.locator(".move-chip")).toHaveCount(2);
   await expect(page.getByText(/Engine played/).first()).toBeVisible();

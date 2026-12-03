@@ -48,6 +48,11 @@ export function observedNovelty(
 }
 
 export type TransferCandidate = { id: string; fen: string };
+
+/** Shared production eligibility gate for legacy transfer candidates. */
+export function transferEligibleCandidates<T extends { pattern?: string; transferEligible?: boolean }>(candidates: T[], pattern: string) {
+  return candidates.filter((candidate) => candidate.transferEligible !== false && candidate.pattern === pattern);
+}
 export type TransferSelection<T extends TransferCandidate> = {
   candidate: T;
   novelty: Novelty;

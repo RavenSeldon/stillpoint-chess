@@ -1,0 +1,99 @@
+[
+  {
+    "id": "slice-defended-contrast",
+    "fen": "r1bqkb1r/pppp1ppp/8/4p3/3nP3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1",
+    "sequence": [
+      "Nxd4",
+      "exd4"
+    ],
+    "resultingFen": "r1bqkb1r/pppp1ppp/8/8/3pP3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 2"
+  },
+  {
+    "id": "slice-fork-unsound",
+    "fen": "8/3r2k1/8/7q/4N3/8/5PPP/6K1 w - - 0 1",
+    "move": "Nf6",
+    "pattern": "fork",
+    "reply": "Qd1#",
+    "resultingFen": "8/3r2k1/5N2/8/8/8/5PPP/3q2K1 w - - 2 2"
+  },
+  {
+    "id": "slice-relative-pin",
+    "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/2N5/PP2PPPP/R2QKBNR b KQkq - 3 4",
+    "legalKnightMove": "Nh5",
+    "resultingFen": "rnbqkb1r/ppp2ppp/4p3/3p2Bn/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5"
+  },
+  {
+    "id": "slice-pin-unsound",
+    "fen": "4k3/8/B1n5/7q/2P5/8/5PPP/6K1 w - - 0 1",
+    "move": "Bb5",
+    "pattern": "pin",
+    "reply": "Qd1#",
+    "resultingFen": "4k3/8/2n5/1B6/2P5/8/5PPP/3q2K1 w - - 2 2"
+  },
+  {
+    "id": "assess-loose-new",
+    "fen": "6k1/8/8/8/Qb6/8/8/6K1 w - - 0 1",
+    "move": "Qxb4",
+    "pattern": "hanging-piece",
+    "reply": null,
+    "resultingFen": "6k1/8/8/8/1Q6/8/8/6K1 b - - 0 1"
+  },
+  {
+    "id": "assess-fork-new",
+    "fen": "6k1/4r3/7q/8/3NP3/8/8/6K1 w - - 0 1",
+    "move": "Nf5",
+    "pattern": "fork",
+    "reply": null,
+    "resultingFen": "6k1/4r3/7q/5N2/4P3/8/8/6K1 b - - 1 1"
+  },
+  {
+    "id": "assess-pin-new",
+    "fen": "4k3/1p6/B1n5/8/8/8/5PPP/6K1 w - - 0 1",
+    "move": "Bb5",
+    "pattern": "pin",
+    "reply": null,
+    "resultingFen": "4k3/1p6/2n5/1B6/8/8/5PPP/6K1 b - - 1 1"
+  },
+  {
+    "id": "assess-defended-new",
+    "fen": "6k1/8/8/2p5/Qb6/8/8/6K1 w - - 0 1",
+    "sequence": [
+      "Qxb4",
+      "cxb4"
+    ],
+    "resultingFen": "6k1/8/8/8/1p6/8/8/6K1 w - - 0 2"
+  },
+  {
+    "id": "assess-loose-new-2",
+    "fen": "6k1/8/8/8/8/r7/8/Q5K1 w - - 0 1",
+    "move": "Qxa3",
+    "pattern": "hanging-piece",
+    "reply": null,
+    "resultingFen": "6k1/8/8/8/8/Q7/8/6K1 b - - 0 1"
+  },
+  {
+    "id": "assess-fork-new-2",
+    "fen": "r5k1/7q/8/8/8/5P2/2B5/6K1 w - - 0 1",
+    "move": "Be4",
+    "pattern": "fork",
+    "reply": null,
+    "resultingFen": "r5k1/7q/8/8/4B3/5P2/8/6K1 b - - 1 1"
+  },
+  {
+    "id": "assess-pin-new-2",
+    "fen": "k7/n7/8/8/8/8/4K3/7R w - - 0 1",
+    "move": "Ra1",
+    "pattern": "pin",
+    "reply": null,
+    "resultingFen": "k7/n7/8/8/8/8/4K3/R7 b - - 1 1"
+  },
+  {
+    "id": "assess-defended-new-2",
+    "fen": "6k1/8/8/8/1p6/r7/8/Q5K1 w - - 0 1",
+    "sequence": [
+      "Qxa3",
+      "bxa3"
+    ],
+    "resultingFen": "6k1/8/8/8/8/p7/8/6K1 w - - 0 2"
+  }
+]

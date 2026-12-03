@@ -1,0 +1,700 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-02T20:54:44.614Z",
+  "engine": {
+    "reportedName": "Stockfish 19 Lite WASM",
+    "npmPackage": "stockfish",
+    "packageVersion": "19.0.1",
+    "variant": "lite-single",
+    "multiPv": 3,
+    "depth": 12,
+    "runtimeSearchRequired": false
+  },
+  "reviews": [
+    {
+      "id": "transfer-fork-2",
+      "fen": "r1bqk2r/pp1p1ppp/2n5/1N2p3/4P3/8/PPPP1PPP/R1BQKBNR w KQkq - 0 1",
+      "authoredMove": "Nc7+",
+      "authoredReflection": [
+        "Qxc7"
+      ],
+      "requestedDepth": 12,
+      "requestedMultiPv": 3,
+      "depthReached": 12,
+      "bestMove": {
+        "uci": "b2b3",
+        "san": "b3"
+      },
+      "scoreSideToMove": {
+        "kind": "cp",
+        "value": 1011
+      },
+      "nodes": 23929,
+      "lines": [
+        {
+          "depth": 12,
+          "selectiveDepth": 14,
+          "multiPv": 1,
+          "score": {
+            "kind": "cp",
+            "value": 1011
+          },
+          "nodes": 23929,
+          "nps": 613564,
+          "timeMs": 39,
+          "pvUci": [
+            "b2b3",
+            "e8g8",
+            "b5d6",
+            "a7a6",
+            "c1a3"
+          ],
+          "pvSan": [
+            "b3",
+            "O-O",
+            "Nd6",
+            "a6",
+            "Ba3"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 22,
+          "multiPv": 2,
+          "score": {
+            "kind": "cp",
+            "value": 986
+          },
+          "nodes": 23929,
+          "nps": 598225,
+          "timeMs": 40,
+          "pvUci": [
+            "b5d6",
+            "e8e7",
+            "d6f5",
+            "e7f8",
+            "f5e3",
+            "d7d5",
+            "e4d5",
+            "h7h5",
+            "d2d3",
+            "h5h4"
+          ],
+          "pvSan": [
+            "Nd6+",
+            "Ke7",
+            "Nf5+",
+            "Kf8",
+            "Ne3",
+            "d5",
+            "exd5",
+            "h5",
+            "d3",
+            "h4"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 18,
+          "multiPv": 3,
+          "score": {
+            "kind": "cp",
+            "value": 936
+          },
+          "nodes": 23929,
+          "nps": 598225,
+          "timeMs": 40,
+          "pvUci": [
+            "c2c4",
+            "d7d5",
+            "e4d5",
+            "c6b4",
+            "b5c3",
+            "a7a5",
+            "d2d3",
+            "h7h5",
+            "a2a3"
+          ],
+          "pvSan": [
+            "c4",
+            "d5",
+            "exd5",
+            "Nb4",
+            "Nc3",
+            "a5",
+            "d3",
+            "h5",
+            "a3"
+          ]
+        }
+      ],
+      "authoredEngineReview": {
+        "requestedDepth": 12,
+        "requestedMultiPv": 3,
+        "depthReached": 12,
+        "bestMove": {
+          "uci": "b5c7",
+          "san": "Nc7+"
+        },
+        "scoreSideToMove": {
+          "kind": "cp",
+          "value": 747
+        },
+        "nodes": 932,
+        "lines": [
+          {
+            "depth": 12,
+            "selectiveDepth": 15,
+            "multiPv": 1,
+            "score": {
+              "kind": "cp",
+              "value": 747
+            },
+            "nodes": 932,
+            "nps": 466000,
+            "timeMs": 2,
+            "pvUci": [
+              "b5c7",
+              "d8c7",
+              "c2c3",
+              "h7h6",
+              "d2d3",
+              "a7a5",
+              "d1d2",
+              "a5a4",
+              "d2d1"
+            ],
+            "pvSan": [
+              "Nc7+",
+              "Qxc7",
+              "c3",
+              "h6",
+              "d3",
+              "a5",
+              "Qd2",
+              "a4",
+              "Qd1"
+            ]
+          }
+        ]
+      },
+      "interpretation": "Bounded author-time analysis only. A forcing reply or an engine preference does not by itself prove the authored move globally sound or unsound; the curriculum retains its narrow geometry objective."
+    },
+    {
+      "id": "fork-royal-apply",
+      "fen": "r1b1k2r/pp1p1ppp/2n5/1N2p3/4P3/8/PPPP1PPP/R1BQKBNR w KQkq - 0 1",
+      "authoredMove": "Nc7+",
+      "authoredReflection": [
+        "Ke7",
+        "Nxa8"
+      ],
+      "requestedDepth": 12,
+      "requestedMultiPv": 3,
+      "depthReached": 12,
+      "bestMove": {
+        "uci": "b2b3",
+        "san": "b3"
+      },
+      "scoreSideToMove": {
+        "kind": "cp",
+        "value": 2445
+      },
+      "nodes": 26985,
+      "lines": [
+        {
+          "depth": 12,
+          "selectiveDepth": 20,
+          "multiPv": 1,
+          "score": {
+            "kind": "cp",
+            "value": 2445
+          },
+          "nodes": 26985,
+          "nps": 771000,
+          "timeMs": 35,
+          "pvUci": [
+            "b2b3",
+            "d7d5",
+            "e4d5",
+            "c6d4",
+            "b5d6",
+            "e8d7",
+            "c1a3",
+            "d7c7",
+            "d6e4"
+          ],
+          "pvSan": [
+            "b3",
+            "d5",
+            "exd5",
+            "Nd4",
+            "Nd6+",
+            "Kd7",
+            "Ba3",
+            "Kc7",
+            "Ne4"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 24,
+          "multiPv": 2,
+          "score": {
+            "kind": "cp",
+            "value": 2367
+          },
+          "nodes": 26985,
+          "nps": 771000,
+          "timeMs": 35,
+          "pvUci": [
+            "f1c4",
+            "e8g8",
+            "b5d6",
+            "c6b4",
+            "c4b3"
+          ],
+          "pvSan": [
+            "Bc4",
+            "O-O",
+            "Nd6",
+            "Nb4",
+            "Bb3"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 17,
+          "multiPv": 3,
+          "score": {
+            "kind": "cp",
+            "value": 2334
+          },
+          "nodes": 26985,
+          "nps": 771000,
+          "timeMs": 35,
+          "pvUci": [
+            "g1e2",
+            "d7d6",
+            "e2c3",
+            "e8d7"
+          ],
+          "pvSan": [
+            "Ne2",
+            "d6",
+            "Nec3",
+            "Kd7"
+          ]
+        }
+      ],
+      "authoredEngineReview": {
+        "requestedDepth": 12,
+        "requestedMultiPv": 3,
+        "depthReached": 12,
+        "bestMove": {
+          "uci": "b5c7",
+          "san": "Nc7+"
+        },
+        "scoreSideToMove": {
+          "kind": "cp",
+          "value": 2271
+        },
+        "nodes": 1220,
+        "lines": [
+          {
+            "depth": 12,
+            "selectiveDepth": 12,
+            "multiPv": 1,
+            "score": {
+              "kind": "cp",
+              "value": 2271
+            },
+            "nodes": 1220,
+            "nps": 610000,
+            "timeMs": 2,
+            "pvUci": [
+              "b5c7",
+              "e8d8",
+              "c7a8",
+              "d7d5",
+              "e4d5",
+              "c6b4",
+              "c2c3",
+              "b4d5",
+              "d1c2"
+            ],
+            "pvSan": [
+              "Nc7+",
+              "Kd8",
+              "Nxa8",
+              "d5",
+              "exd5",
+              "Nb4",
+              "c3",
+              "Nxd5",
+              "Qc2"
+            ]
+          }
+        ]
+      },
+      "interpretation": "Bounded author-time analysis only. A forcing reply or an engine preference does not by itself prove the authored move globally sound or unsound; the curriculum retains its narrow geometry objective."
+    },
+    {
+      "id": "assess-fork-new",
+      "fen": "6k1/4r3/7q/8/3NP3/8/8/6K1 w - - 0 1",
+      "authoredMove": "Nf5",
+      "authoredReflection": [
+        "Qg5+"
+      ],
+      "requestedDepth": 12,
+      "requestedMultiPv": 3,
+      "depthReached": 12,
+      "bestMove": {
+        "uci": "d4f5",
+        "san": "Nf5"
+      },
+      "scoreSideToMove": {
+        "kind": "cp",
+        "value": -761
+      },
+      "nodes": 20453,
+      "lines": [
+        {
+          "depth": 12,
+          "selectiveDepth": 17,
+          "multiPv": 1,
+          "score": {
+            "kind": "cp",
+            "value": -761
+          },
+          "nodes": 20453,
+          "nps": 1278312,
+          "timeMs": 16,
+          "pvUci": [
+            "d4f5",
+            "h6b6",
+            "g1g2",
+            "e7g7",
+            "g2f3",
+            "g7f7",
+            "f3e2"
+          ],
+          "pvSan": [
+            "Nf5",
+            "Qb6+",
+            "Kg2",
+            "Rg7+",
+            "Kf3",
+            "Rf7",
+            "Ke2"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 18,
+          "multiPv": 2,
+          "score": {
+            "kind": "cp",
+            "value": -890
+          },
+          "nodes": 20453,
+          "nps": 1278312,
+          "timeMs": 16,
+          "pvUci": [
+            "d4e2",
+            "g8h7",
+            "e2g3",
+            "h6b6",
+            "g1g2",
+            "b6b2",
+            "g2f3"
+          ],
+          "pvSan": [
+            "Ne2",
+            "Kh7",
+            "Ng3",
+            "Qb6+",
+            "Kg2",
+            "Qb2+",
+            "Kf3"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 24,
+          "multiPv": 3,
+          "score": {
+            "kind": "cp",
+            "value": -951
+          },
+          "nodes": 20453,
+          "nps": 1278312,
+          "timeMs": 16,
+          "pvUci": [
+            "g1f1",
+            "h6c1",
+            "f1e2",
+            "e7e4",
+            "e2f2",
+            "c1d2",
+            "f2g3",
+            "e4e3",
+            "d4f3",
+            "d2e2",
+            "g3h4",
+            "e3e4",
+            "h4h3",
+            "e2f3",
+            "h3h2",
+            "f3f2",
+            "h2h3"
+          ],
+          "pvSan": [
+            "Kf1",
+            "Qc1+",
+            "Ke2",
+            "Rxe4+",
+            "Kf2",
+            "Qd2+",
+            "Kg3",
+            "Re3+",
+            "Nf3",
+            "Qe2",
+            "Kh4",
+            "Re4+",
+            "Kh3",
+            "Qxf3+",
+            "Kh2",
+            "Qf2+",
+            "Kh3"
+          ]
+        }
+      ],
+      "authoredEngineReview": {
+        "requestedDepth": 12,
+        "requestedMultiPv": 3,
+        "depthReached": 12,
+        "bestMove": {
+          "uci": "d4f5",
+          "san": "Nf5"
+        },
+        "scoreSideToMove": {
+          "kind": "cp",
+          "value": -749
+        },
+        "nodes": 1837,
+        "lines": [
+          {
+            "depth": 12,
+            "selectiveDepth": 15,
+            "multiPv": 1,
+            "score": {
+              "kind": "cp",
+              "value": -749
+            },
+            "nodes": 1837,
+            "nps": 918500,
+            "timeMs": 2,
+            "pvUci": [
+              "d4f5",
+              "h6g5",
+              "g1f2",
+              "e7e4",
+              "f2f3",
+              "g5g4",
+              "f3f2"
+            ],
+            "pvSan": [
+              "Nf5",
+              "Qg5+",
+              "Kf2",
+              "Rxe4",
+              "Kf3",
+              "Qg4+",
+              "Kf2"
+            ]
+          }
+        ]
+      },
+      "interpretation": "Bounded author-time analysis only. A forcing reply or an engine preference does not by itself prove the authored move globally sound or unsound; the curriculum retains its narrow geometry objective."
+    },
+    {
+      "id": "assess-fork-new-2",
+      "fen": "r5k1/7q/8/8/8/5P2/2B5/6K1 w - - 0 1",
+      "authoredMove": "Be4",
+      "authoredReflection": [
+        "Qg7+"
+      ],
+      "requestedDepth": 12,
+      "requestedMultiPv": 3,
+      "depthReached": 12,
+      "bestMove": {
+        "uci": "c2h7",
+        "san": "Bxh7+"
+      },
+      "scoreSideToMove": {
+        "kind": "cp",
+        "value": -503
+      },
+      "nodes": 10618,
+      "lines": [
+        {
+          "depth": 12,
+          "selectiveDepth": 13,
+          "multiPv": 1,
+          "score": {
+            "kind": "cp",
+            "value": -503
+          },
+          "nodes": 10618,
+          "nps": 1061800,
+          "timeMs": 10,
+          "pvUci": [
+            "c2h7",
+            "g8h7",
+            "g1f2",
+            "a8e8",
+            "f2f1",
+            "e8e6",
+            "f1g1",
+            "e6e1",
+            "g1h2",
+            "e1e2",
+            "h2h1"
+          ],
+          "pvSan": [
+            "Bxh7+",
+            "Kxh7",
+            "Kf2",
+            "Re8",
+            "Kf1",
+            "Re6",
+            "Kg1",
+            "Re1+",
+            "Kh2",
+            "Re2+",
+            "Kh1"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 15,
+          "multiPv": 2,
+          "score": {
+            "kind": "cp",
+            "value": -761
+          },
+          "nodes": 10618,
+          "nps": 1061800,
+          "timeMs": 10,
+          "pvUci": [
+            "c2b3",
+            "g8h8",
+            "g1g2",
+            "h7g7",
+            "g2h3",
+            "g7d7",
+            "h3h4"
+          ],
+          "pvSan": [
+            "Bb3+",
+            "Kh8",
+            "Kg2",
+            "Qg7+",
+            "Kh3",
+            "Qd7+",
+            "Kh4"
+          ]
+        },
+        {
+          "depth": 12,
+          "selectiveDepth": 14,
+          "multiPv": 3,
+          "score": {
+            "kind": "cp",
+            "value": -814
+          },
+          "nodes": 10618,
+          "nps": 1061800,
+          "timeMs": 10,
+          "pvUci": [
+            "c2e4",
+            "h7g7",
+            "g1f1",
+            "a8a1",
+            "f1e2",
+            "g7b2",
+            "e2d3",
+            "b2b3",
+            "d3d4"
+          ],
+          "pvSan": [
+            "Be4",
+            "Qg7+",
+            "Kf1",
+            "Ra1+",
+            "Ke2",
+            "Qb2+",
+            "Kd3",
+            "Qb3+",
+            "Kd4"
+          ]
+        }
+      ],
+      "authoredEngineReview": {
+        "requestedDepth": 12,
+        "requestedMultiPv": 3,
+        "depthReached": 12,
+        "bestMove": {
+          "uci": "c2e4",
+          "san": "Be4"
+        },
+        "scoreSideToMove": {
+          "kind": "cp",
+          "value": -890
+        },
+        "nodes": 2108,
+        "lines": [
+          {
+            "depth": 12,
+            "selectiveDepth": 14,
+            "multiPv": 1,
+            "score": {
+              "kind": "cp",
+              "value": -890
+            },
+            "nodes": 2108,
+            "nps": 1054000,
+            "timeMs": 2,
+            "pvUci": [
+              "c2e4",
+              "h7g7",
+              "g1f1",
+              "a8a1",
+              "f1e2",
+              "g7b2",
+              "e2d3",
+              "a1a3",
+              "d3c4",
+              "a3c3",
+              "c4d4"
+            ],
+            "pvSan": [
+              "Be4",
+              "Qg7+",
+              "Kf1",
+              "Ra1+",
+              "Ke2",
+              "Qb2+",
+              "Kd3",
+              "Ra3+",
+              "Kc4",
+              "Rc3+",
+              "Kd4"
+            ]
+          }
+        ]
+      },
+      "interpretation": "Bounded author-time analysis only. A forcing reply or an engine preference does not by itself prove the authored move globally sound or unsound; the curriculum retains its narrow geometry objective."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { translateText } from "../../src/ui/localization";
+import { practiceCopy } from "../../src/ui/practice-copy";
 
 const locales = [
   { id: "zh", tag: "zh-CN" },
@@ -35,7 +36,7 @@ for (const locale of locales) {
 
     for (const [view, heading, navigation] of views) {
       await page.locator(`.navigation [data-view="${view}"]`).click();
-      await expect(page.locator("main h1")).toHaveText(translateText(heading, locale.id));
+      await expect(page.locator("main h1")).toHaveText(view === "today" ? practiceCopy[locale.id].heading : translateText(heading, locale.id));
       await expect(page.locator(".navigation")).toContainText(translateText(navigation, locale.id));
       await expect(page.locator("html")).toHaveAttribute("lang", locale.tag);
 

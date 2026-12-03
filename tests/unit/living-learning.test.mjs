@@ -140,26 +140,36 @@ test("endgame drill completion cannot claim gameplay integration", () => {
   const state = freshState();
   state.learning = [attempt("independent", "mate", { area: "endgames", novelty: "familiar", transferType: "none" })];
   const competency = buildCompetencyProfile(state).find((item) => item.definition.id === "endgame.objectives");
-  assert.equal(competency.state, "Independent");
+  assert.equal(competency.state, "Recognized");
+  assert.equal(competency.independent, 1);
+  assert.equal(competency.peakState, "Independent");
+  assert.equal(competency.peakInterpretationVersion, 1);
   assert.notEqual(competency.state, "Integrated");
 });
 
-test("engine-equivalent tactical success needs demonstrated geometry for motif credit", () => {
+test("engine-equivalent tactical success needs demonstrated geometry and two positions for v2 independence", () => {
   const state = freshState();
   state.blunders = [{ id: "own", fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1", bad: "Re2", best: "Re8#", solved: 1, starter: false, title: "own", pattern: "mate-one" }];
   state.learning = [attempt("independent", "own", { area: "tactics" })];
   let competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.mate-one");
   assert.equal(competency.evidence, 1);
   assert.equal(competency.independent, 0);
-  assert.equal(competency.state, "Introduced");
+  assert.equal(competency.state, "Recognized");
+  assert.equal(competency.peakState, "Independent");
+  assert.equal(competency.peakInterpretationVersion, 1);
   state.learning[0].demonstratedPattern = "mate-one";
   competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.mate-one");
   assert.equal(competency.independent, 1);
+  assert.equal(competency.state, "Recognized");
+  state.blunders.push({ ...state.blunders[0], id: "own-2", fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1" });
+  state.learning.push(attempt("independent", "own-2", { area: "tactics", demonstratedPattern: "mate-one", timestamp: DAY * 4 }));
+  competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.mate-one");
+  assert.equal(competency.independent, 2);
   assert.equal(competency.state, "Independent");
 });
 
 
-test("aggregate transfer requires the same demonstrated motif as competency credit", () => {
+test("aggregate transfer requires demonstrated motif; v2 transfer remains separate from legacy peaks", () => {
   const state = freshState();
   state.learning = [attempt("independent", "transfer:transfer-pin-1", {
     area: "tactics", novelty: "new", transferType: "cued-transfer",
@@ -171,5 +181,7 @@ test("aggregate transfer requires the same demonstrated motif as competency cred
   assert.deepEqual(buildLearningEvidence(state).transfer, { transferred: 1, attempts: 1, unestablished: 0 });
   competency = buildCompetencyProfile(state).find((item) => item.definition.id === "tactics.pin");
   assert.equal(competency.independent, 1);
-  assert.equal(competency.transferred, 1);
+  assert.equal(competency.transferred, 0);
+  assert.equal(competency.peakState, "Transferred");
+  assert.equal(competency.peakInterpretationVersion, 1);
 });

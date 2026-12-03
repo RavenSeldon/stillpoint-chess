@@ -1,0 +1,603 @@
+{
+  "scope": "Behavior against declared scenario rules only; no claim of improved human learning outcomes.",
+  "matchedAccuracy": {
+    "assistance-dependence": 1,
+    "independent-matched": 1,
+    "personal-recurrence": null,
+    "single-mistake-matched": null,
+    "delayed-difficulty": 0.8,
+    "acquisition-failure-matched": 0.8
+  },
+  "summary": {
+    "adaptive": {
+      "appropriate": "7/7",
+      "differentiatedPairs": "3/3",
+      "invalidRate": 0,
+      "reasonFidelity": "6/6",
+      "repeatedSkippedRecommendations": 0,
+      "nonRemedialAfterTwo": true,
+      "impossibleMixedRecommendations": 0
+    },
+    "suitable-random": {
+      "appropriate": "3/7",
+      "differentiatedPairs": "0/3",
+      "invalidRate": 0,
+      "reasonFidelity": "2/6",
+      "repeatedSkippedRecommendations": 0,
+      "nonRemedialAfterTwo": true,
+      "impossibleMixedRecommendations": 0
+    },
+    "lowest-accuracy": {
+      "appropriate": "1/7",
+      "differentiatedPairs": "0/3",
+      "invalidRate": 0,
+      "reasonFidelity": "1/6",
+      "repeatedSkippedRecommendations": 2,
+      "nonRemedialAfterTwo": true,
+      "impossibleMixedRecommendations": 0
+    },
+    "due-first": {
+      "appropriate": "1/7",
+      "differentiatedPairs": "0/3",
+      "invalidRate": 0,
+      "reasonFidelity": "1/6",
+      "repeatedSkippedRecommendations": 2,
+      "nonRemedialAfterTwo": false,
+      "impossibleMixedRecommendations": 0
+    },
+    "fixed-order": {
+      "appropriate": "1/7",
+      "differentiatedPairs": "0/3",
+      "invalidRate": 0,
+      "reasonFidelity": "1/6",
+      "repeatedSkippedRecommendations": 2,
+      "nonRemedialAfterTwo": true,
+      "impossibleMixedRecommendations": 0
+    }
+  },
+  "scenarioRows": [
+    {
+      "scenario": "assistance-dependence",
+      "pair": "assistance",
+      "policy": "adaptive",
+      "selected": "lesson:fork-demo",
+      "reason": "ASSISTANCE_DEPENDENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "assistance-dependence",
+      "pair": "assistance",
+      "policy": "suitable-random",
+      "selected": "lesson:pin-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "assistance-dependence",
+      "pair": "assistance",
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "assistance-dependence",
+      "pair": "assistance",
+      "policy": "due-first",
+      "selected": "familiar:assess-fork-new",
+      "reason": "FAMILIAR_PRACTICE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "assistance-dependence",
+      "pair": "assistance",
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "independent-matched",
+      "pair": "assistance",
+      "policy": "adaptive",
+      "selected": "lesson:pin-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "independent-matched",
+      "pair": "assistance",
+      "policy": "suitable-random",
+      "selected": "lesson:pin-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "independent-matched",
+      "pair": "assistance",
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "independent-matched",
+      "pair": "assistance",
+      "policy": "due-first",
+      "selected": "familiar:assess-fork-new",
+      "reason": "FAMILIAR_PRACTICE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "independent-matched",
+      "pair": "assistance",
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 1
+    },
+    {
+      "scenario": "personal-recurrence",
+      "pair": "recurrence",
+      "policy": "adaptive",
+      "selected": "repair:one",
+      "reason": "PERSONAL_RECURRENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "personal-recurrence",
+      "pair": "recurrence",
+      "policy": "suitable-random",
+      "selected": "repair:one",
+      "reason": "PERSONAL_RECURRENCE",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "personal-recurrence",
+      "pair": "recurrence",
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "personal-recurrence",
+      "pair": "recurrence",
+      "policy": "due-first",
+      "selected": "review:ad-apply",
+      "reason": "DUE_DELAYED",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "personal-recurrence",
+      "pair": "recurrence",
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "single-mistake-matched",
+      "pair": "recurrence",
+      "policy": "adaptive",
+      "selected": "review:ad-apply",
+      "reason": "DUE_DELAYED",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "single-mistake-matched",
+      "pair": "recurrence",
+      "policy": "suitable-random",
+      "selected": "repair:one",
+      "reason": "PERSONAL_REPAIR",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "single-mistake-matched",
+      "pair": "recurrence",
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "single-mistake-matched",
+      "pair": "recurrence",
+      "policy": "due-first",
+      "selected": "review:ad-apply",
+      "reason": "DUE_DELAYED",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "single-mistake-matched",
+      "pair": "recurrence",
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "delayed-difficulty",
+      "pair": "retention",
+      "policy": "adaptive",
+      "selected": "review:assess-defended-new",
+      "reason": "WEAK_RETENTION",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "delayed-difficulty",
+      "pair": "retention",
+      "policy": "suitable-random",
+      "selected": "lesson:pin-demo",
+      "reason": "BALANCED_PRACTICE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "delayed-difficulty",
+      "pair": "retention",
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "delayed-difficulty",
+      "pair": "retention",
+      "policy": "due-first",
+      "selected": "review:assess-pin-new",
+      "reason": "DUE_DELAYED",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "delayed-difficulty",
+      "pair": "retention",
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "acquisition-failure-matched",
+      "pair": "retention",
+      "policy": "adaptive",
+      "selected": "review:assess-fork-new",
+      "reason": "DUE_RELEARNING",
+      "appropriate": true,
+      "reasonFidelity": true,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "acquisition-failure-matched",
+      "pair": "retention",
+      "policy": "suitable-random",
+      "selected": "lesson:pin-demo",
+      "reason": "BALANCED_PRACTICE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "acquisition-failure-matched",
+      "pair": "retention",
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "acquisition-failure-matched",
+      "pair": "retention",
+      "policy": "due-first",
+      "selected": "review:assess-pin-new",
+      "reason": "DUE_DELAYED",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "acquisition-failure-matched",
+      "pair": "retention",
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": false,
+      "invalid": false,
+      "accuracy": 0.8
+    },
+    {
+      "scenario": "recent-skip",
+      "pair": null,
+      "policy": "adaptive",
+      "selected": "lesson:pin-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": true,
+      "reasonFidelity": null,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "recent-skip",
+      "pair": null,
+      "policy": "suitable-random",
+      "selected": "lesson:pin-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": true,
+      "reasonFidelity": null,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "recent-skip",
+      "pair": null,
+      "policy": "lowest-accuracy",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": null,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "recent-skip",
+      "pair": null,
+      "policy": "due-first",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": null,
+      "invalid": false,
+      "accuracy": null
+    },
+    {
+      "scenario": "recent-skip",
+      "pair": null,
+      "policy": "fixed-order",
+      "selected": "lesson:ad-demo",
+      "reason": "SPARSE_EVIDENCE",
+      "appropriate": false,
+      "reasonFidelity": null,
+      "invalid": false,
+      "accuracy": null
+    }
+  ],
+  "backlogRows": [
+    {
+      "policy": "adaptive",
+      "refs": [
+        "review:assess-capture-loose-3",
+        "review:assess-defended-new-2",
+        "lesson:ad-demo",
+        "review:assess-fork-new-2",
+        "review:assess-fork-reserve-3"
+      ],
+      "nonRemedialAfterTwo": true,
+      "plannedExposureWrites": 0,
+      "neutralCueViolations": 0
+    },
+    {
+      "policy": "suitable-random",
+      "refs": [
+        "mixed:assess-fork-new",
+        "review:assess-capture-loose-3",
+        "mixed:assess-defended-new-2",
+        "review:assess-defended-new-2",
+        "mixed:assess-pin-new"
+      ],
+      "nonRemedialAfterTwo": true,
+      "plannedExposureWrites": 0,
+      "neutralCueViolations": 0
+    },
+    {
+      "policy": "lowest-accuracy",
+      "refs": [
+        "lesson:ad-demo",
+        "lesson:fork-demo",
+        "lesson:pin-demo",
+        "mixed:assess-capture-defended-3",
+        "mixed:assess-capture-loose-3"
+      ],
+      "nonRemedialAfterTwo": true,
+      "plannedExposureWrites": 0,
+      "neutralCueViolations": 0
+    },
+    {
+      "policy": "due-first",
+      "refs": [
+        "review:assess-capture-defended-3",
+        "review:assess-capture-loose-3",
+        "review:assess-defended-new",
+        "review:assess-defended-new-2",
+        "review:assess-fork-new"
+      ],
+      "nonRemedialAfterTwo": false,
+      "plannedExposureWrites": 0,
+      "neutralCueViolations": 0
+    },
+    {
+      "policy": "fixed-order",
+      "refs": [
+        "lesson:ad-demo",
+        "lesson:fork-demo",
+        "lesson:pin-demo",
+        "mixed:assess-loose-new",
+        "mixed:assess-defended-new"
+      ],
+      "nonRemedialAfterTwo": true,
+      "plannedExposureWrites": 0,
+      "neutralCueViolations": 0
+    }
+  ],
+  "skipRows": [
+    {
+      "policy": "adaptive",
+      "selected": [
+        "lesson:ad-demo",
+        "lesson:fork-demo",
+        "lesson:pin-demo"
+      ],
+      "repeatedSkippedRecommendations": 0
+    },
+    {
+      "policy": "suitable-random",
+      "selected": [
+        "lesson:ad-demo",
+        "mixed:assess-fork-new-2",
+        "mixed:assess-loose-new"
+      ],
+      "repeatedSkippedRecommendations": 0
+    },
+    {
+      "policy": "lowest-accuracy",
+      "selected": [
+        "lesson:ad-demo",
+        "lesson:ad-demo",
+        "lesson:ad-demo"
+      ],
+      "repeatedSkippedRecommendations": 2
+    },
+    {
+      "policy": "due-first",
+      "selected": [
+        "lesson:ad-demo",
+        "lesson:ad-demo",
+        "lesson:ad-demo"
+      ],
+      "repeatedSkippedRecommendations": 2
+    },
+    {
+      "policy": "fixed-order",
+      "selected": [
+        "lesson:ad-demo",
+        "lesson:ad-demo",
+        "lesson:ad-demo"
+      ],
+      "repeatedSkippedRecommendations": 2
+    }
+  ],
+  "exhaustedRows": [
+    {
+      "policy": "adaptive",
+      "impossibleMixedRecommendations": 0,
+      "familiarAlternatives": 7
+    },
+    {
+      "policy": "suitable-random",
+      "impossibleMixedRecommendations": 0,
+      "familiarAlternatives": 8
+    },
+    {
+      "policy": "lowest-accuracy",
+      "impossibleMixedRecommendations": 0,
+      "familiarAlternatives": 10
+    },
+    {
+      "policy": "due-first",
+      "impossibleMixedRecommendations": 0,
+      "familiarAlternatives": 10
+    },
+    {
+      "policy": "fixed-order",
+      "impossibleMixedRecommendations": 0,
+      "familiarAlternatives": 7
+    }
+  ],
+  "ablations": {
+    "assistance": {
+      "full": "lesson:fork-demo",
+      "ablated": "lesson:ad-demo",
+      "changedDestination": true
+    },
+    "recurrence": {
+      "full": "repair:one",
+      "ablated": "review:ad-apply",
+      "changedDestination": true
+    },
+    "retention": {
+      "full": "review:assess-defended-new",
+      "ablated": "review:assess-fork-new",
+      "changedDestination": true
+    }
+  }
+}

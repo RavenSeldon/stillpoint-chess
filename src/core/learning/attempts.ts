@@ -15,6 +15,82 @@ export type Novelty = "exact" | "familiar" | "new" | "unestablished";
 export type TransferType = "exact-recall" | "familiar-practice" | "cued-transfer" | "uncued-transfer" | "gameplay" | "none";
 export type VerificationStatus = "rules" | "stored" | "stockfish" | "limited" | "unverified" | "not-applicable";
 
+export const lessonPhases = [
+  "observation",
+  "explanation",
+  "experiment",
+  "contrast",
+  "application",
+  "assessment",
+  "reflection",
+  "completed",
+  "interrupted",
+] as const;
+export type LessonPhase = typeof lessonPhases[number];
+export type ResumableLessonPhase = Exclude<LessonPhase, "completed" | "interrupted">;
+export type LessonPool = "teaching" | "cued" | "held-out";
+export type LessonCueType = "guided" | "motif-cued" | "contextually-cued" | "neutral-mixed" | "familiar-mixed" | "open-exploration";
+export type FamilyNovelty = "new" | "familiar" | "unestablished";
+
+export type LessonContext = {
+  contentVersion: number;
+  objectiveId: string;
+  pool: LessonPool;
+  cueType: LessonCueType;
+  /** Whether this presentation can produce independent assessment evidence. */
+  assessmentEligible: boolean;
+  positionFamilyId: string;
+  novelty: Novelty;
+  familyNovelty: FamilyNovelty;
+  sourceExerciseId?: string;
+};
+
+export type LessonResponse = {
+  kind: "move" | "capture-choice";
+  input: string;
+  timestamp: number;
+  taskSatisfied: boolean;
+  objectiveCompleted: boolean;
+  resolution: "target" | "alternative" | "narrow-miss" | "unverified";
+  demonstratedPattern?: import("./patterns.js").TacticPattern;
+  targetCompetencies: string[];
+  alternativeCompetencies: string[];
+  /** Assistance state at this response, preserved independently of later reflection. */
+  independentEligible: boolean;
+  answerRevealedBefore: boolean;
+};
+
+export type LessonAttemptState = {
+  schemaVersion: 1;
+  context: LessonContext;
+  phase: LessonPhase;
+  resumePhase?: ResumableLessonPhase;
+  firstResponse?: LessonResponse;
+  latestResponse?: LessonResponse;
+  /** Previous review state captured with the first substantive response. */
+  reviewContext?: { schedule: import("../srs/scheduler.js").SRS; reviewKind: ReviewKind };
+  finalOutcome?: AttemptOutcome;
+  /** Administrative finalization time; never used as the retrieval time. */
+  finalizedAt?: number;
+  reflectionSeen: boolean;
+  contextConflict?: boolean;
+  responseConflict?: boolean;
+};
+
+export type LessonFinalEvidence = {
+  context: LessonContext;
+  response: LessonResponse;
+  /** Durable even when retry cleared the active latest response. */
+  firstResponse?: LessonResponse;
+};
+
+export type LessonCompletion = {
+  id: string;
+  attemptId: string;
+  exerciseId: string;
+  completedAt: number;
+};
+
 export type ActiveAttempt = {
   id: string;
   exerciseId: string;
@@ -26,12 +102,14 @@ export type ActiveAttempt = {
   invalidAttempts: number;
   priorOutcome?: AttemptOutcome;
   status: "active" | "completed";
+  lesson?: LessonAttemptState;
 };
 
 export type AttemptEvidence = {
   correct: boolean;
   key: string;
   outcome?: AttemptOutcome;
+  mergeConflictOf?: string;
 };
 
 export function freshActiveAttempt(
@@ -79,6 +157,7 @@ export function successfulOutcome(outcome: AttemptOutcome) {
 }
 
 export function understandingEvidence(attempt: AttemptEvidence) {
+  if (attempt.mergeConflictOf) return false;
   const outcome = outcomeOf(attempt);
   return outcome !== "invalid" && outcome !== "unverified" && outcome !== "skipped" && outcome !== "revealed";
 }

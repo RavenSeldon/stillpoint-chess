@@ -28,10 +28,13 @@ import {
 } from "../core/storage/db.js";
 import { PRACTICE_RECOVERY_KEY, parsePracticeRecovery } from "../core/storage/recovery.js";
 import { freshSrs, due, scheduleReview, reviewKind as memoryReviewKind, DAY as SRS_DAY, type SRS } from "../core/srs/scheduler.js";
-import { buildLearningEvidence, buildLearningProfile, type Recommendation } from "../core/learning/engine.js";
+import { openingSrsEntries } from "../core/srs/keys.js";
+import { buildLearningEvidence, buildLearningProfile } from "../core/learning/engine.js";
 import { buildCompetencyProfile } from "../core/learning/competencies.js";
+import { candidateByRef, personalLessonRef, recommendActivities, type ActivityCandidate, type PracticeDuration, type PracticeGoal } from "../core/learning/policy.js";
+import { activatePracticeActivity, changePracticeGoal, completePracticeActivity, createPracticeSession, currentPracticeActivity, endPracticeSession, recoverPracticeSession, skipPracticeActivity } from "../core/learning/session.js";
 import { baseAttemptKey, freshActiveAttempt, outcomeLabel, outcomeOf, successfulOutcome, type ActiveAttempt, type AttemptOutcome, type Novelty, type VerificationStatus } from "../core/learning/attempts.js";
-import { addExposure, positionIdentity, selectTransferCandidate, type ExposureSource } from "../core/learning/exposure.js";
+import { addExposure, positionIdentity, selectTransferCandidate, transferEligibleCandidates, type ExposureSource } from "../core/learning/exposure.js";
 import { comparableAnalysisSet } from "../core/engine/evidence.js";
 import { alternativesFromAnalysis, buildMatchMemory, summarizeReviews, MAX_MATCH_MEMORIES, type ReviewEntry, type SavedGameLike } from "../core/coach/review.js";
 import { explainMove } from "../core/learning/explanations.js";
@@ -50,6 +53,11 @@ import {
 import { classifyPattern, patternLabels } from "../core/learning/patterns.js";
 import { BoardView, type BlindTier } from "./board.js";
 import { SiteLocalizer, rememberLanguage, translateText } from "./localization.js";
+import { CourseController } from "./course.js";
+import { courseCopy } from "./course-copy.js";
+import { competencyCopy, competencyText } from "./competency-copy.js";
+import { practiceCopy, practiceExtraCopy, practiceText } from "./practice-copy.js";
+import type { LessonTransition } from "../core/learning/lessons.js";
 const esc = (s: unknown) =>
   String(s).replace(
     /[&<>"']/g,
@@ -78,6 +86,7 @@ function parseTime(value: string) {
 const nav = [
   ["today", "Today", "☼"],
   ["path", "Learning Path", "✦"],
+  ["course", "Lessons", "♧"],
   ["play", "Play", "♞"],
   ["openings", "Opening Dojo", "◇"],
   ["visualize", "Visualization", "◎"],
@@ -211,7 +220,24 @@ export class App {
   private masterCompleted = false;
   private announcements = "";
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  constructor(private root: HTMLElement) {}
+  private courseQueue: Promise<void> = Promise.resolve();
+  private pageClosing = false;
+  private courseController: CourseController;
+  private todayGoal: PracticeGoal = "adaptive";
+  private todayDuration: PracticeDuration = 5;
+  private practiceNotice = "";
+  private practiceBusy = false;
+  constructor(private root: HTMLElement) {
+    this.courseController = new CourseController({
+      getState: () => this.state,
+      run: (operation) => this.runCourseTransition(operation),
+      render: () => this.render(),
+      announce: (message) => this.announce(message),
+      exit: () => this.switchView("today"),
+      completed: () => { void this.continuePracticeSession(); },
+      skipped: () => { void this.continuePracticeSession(); },
+    });
+  }
   async init() {
     validateContent();
     await this.db.open();
@@ -222,6 +248,11 @@ export class App {
       this.state.blunders = starterBlunders();
       this.state.seededStarter = true;
       await this.db.write(this.state);
+    }
+    const recoveredSession = recoverPracticeSession(this.state, Date.now());
+    if (recoveredSession !== this.state) {
+      await this.db.write(recoveredSession);
+      this.state = recoveredSession;
     }
     const recovered = this.restorePracticeRecovery();
     if (recovered) this.view = "play";
@@ -269,7 +300,9 @@ export class App {
         this.analysisProgress = "";
         this.revision++;
         if (this.view === "play") this.updatePlayFeedback();
-        this.save().catch(console.error);
+        // Some browsers dispatch visibilitychange after pagehide has closed
+        // IndexedDB. That lifecycle ordering is not a learner storage failure.
+        if (!this.pageClosing) this.save().catch(console.error);
       } else {
         if (this.view === "visualize" && this.sprintStarted)
           this.beginGymTick();
@@ -288,6 +321,7 @@ export class App {
       }
     });
     window.addEventListener("pagehide", () => {
+      this.pageClosing = true;
       this.savePracticeRecovery();
       this.stopClock();
       this.stopGymInterval();
@@ -309,8 +343,34 @@ export class App {
   private confirm(text: string) {
     return globalThis.confirm(translateText(text, this.state.settings.language));
   }
-  private async save() {
-    await this.db.write(this.state);
+  private save() {
+    // Settings, navigation and lifecycle writes share the course queue and read
+    // the latest state only when they run, so an older snapshot cannot win a race.
+    const task = this.courseQueue.then(() => this.db.write(this.state));
+    this.courseQueue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+  /** Course transitions are computed inside the write queue, never from a stale click-time snapshot. */
+  private runCourseTransition(operation: (state: SaveState) => LessonTransition): Promise<LessonTransition> {
+    const task = this.courseQueue.then(async () => {
+      const result = operation(this.state);
+      if (result.state !== this.state) await this.db.write(result.state);
+      this.state = result.state;
+      // Effects describe the changes already present in result.state; do not replay them.
+      return result;
+    });
+    this.courseQueue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+  /** Session writes use the same serialized boundary as lessons and settings. */
+  private runStateTransition(operation: (state: SaveState) => SaveState): Promise<void> {
+    const task = this.courseQueue.then(async () => {
+      const next = operation(this.state);
+      if (next !== this.state) await this.db.write(next);
+      this.state = next;
+    });
+    this.courseQueue = task.then(() => undefined, () => undefined);
+    return task;
   }
   private saveSoon() {
     this.save().catch((e) => this.announce("Storage error: " + e.message));
@@ -614,7 +674,7 @@ export class App {
     const restoreSquare = activeElement?.dataset?.square || null;
     this.applyTheme();
     const active = nav.find((n) => n[0] === this.view);
-    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol">♔</div><div><div class="brand-title">STILLPOINT</div><div class="brand-subtitle">A CHESS PRACTICE</div></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span>${label}</button>`).join("")}</nav><div class="nav-bottom"><div class="practice-line">道 · 愛 · 不二</div><small>Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
+    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol">♔</div><div><div class="brand-title">STILLPOINT</div><div class="brand-subtitle">A CHESS PRACTICE</div></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span>${id === "course" ? esc(courseCopy[this.state.settings.language].nav) : label}</button>`).join("")}</nav><div class="nav-bottom"><div class="practice-line">道 · 愛 · 不二</div><small>Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
     document
       .querySelectorAll<HTMLButtonElement>("[data-view]")
       .forEach((b) =>
@@ -628,12 +688,16 @@ export class App {
         this.render();
       });
     });
+    this.wirePracticeSession();
     switch (this.view) {
       case "today":
         this.wireToday();
         break;
       case "path":
         this.wirePath();
+        break;
+      case "course":
+        this.courseController.mount();
         break;
       case "play":
         this.wirePlay();
@@ -668,6 +732,8 @@ export class App {
         return this.todayHtml();
       case "path":
         return this.pathHtml();
+      case "course":
+        return this.courseController.html();
       case "play":
         return this.playHtml();
       case "openings":
@@ -686,6 +752,44 @@ export class App {
         return "";
     }
   }
+  private practiceSessionHtml() {
+    const session = this.state.practiceSession;
+    const current = currentPracticeActivity(this.state);
+    if (this.view === "today" || !session || !current) return "";
+    const copy = practiceCopy[this.state.settings.language];
+    const candidate = this.practiceCandidate(current.ref);
+    const title = candidate ? this.activityTitle(candidate) : current.ref;
+    const progress = practiceText(copy.progress, {
+      current: session.currentIndex + 1,
+      total: session.activities.length,
+      duration: copy.durations[String(session.duration)],
+    });
+    const manualAdvance = candidate && candidate.destination !== "course";
+    return `<section class="practice-session-strip" aria-label="${esc(copy.session)}"><div><span class="overline">${esc(copy.session)}</span><b>${esc(title)}</b><small>${esc(progress)}</small></div><div class="button-row">${btn("practice-return", esc(copy.leave))}${manualAdvance ? btn("practice-finish", esc(copy.finish), "primary", this.practiceBusy) + btn("practice-skip", esc(copy.skip), "", this.practiceBusy) : ""}${btn("practice-end", esc(copy.end), "", this.practiceBusy)}</div></section>`;
+  }
+
+  private wirePracticeSession() {
+    this.bind("practice-return", () => this.switchView("today"));
+    this.bind("practice-end", () => void this.updatePractice((state) => endPracticeSession(state, Date.now())));
+    const advance = (kind: "finish" | "skip") => {
+      const current = currentPracticeActivity(this.state);
+      const candidate = current ? this.practiceCandidate(current.ref) : undefined;
+      if (!current || !candidate || candidate.destination === "course") return;
+      void (async () => {
+        const copy = practiceCopy[this.state.settings.language];
+        const saved = await this.updatePractice(
+          (state) => kind === "finish"
+            ? completePracticeActivity(state, current.ref, Date.now(), current.attemptId)
+            : skipPracticeActivity(state, current.ref, Date.now()),
+          kind === "finish" ? copy.activityFinished : copy.activitySkipped,
+        );
+        if (saved) await this.continuePracticeSession();
+      })();
+    };
+    this.bind("practice-finish", () => advance("finish"));
+    this.bind("practice-skip", () => advance("skip"));
+  }
+
   private boardRender(
     game: Chess,
     interactive = true,
@@ -707,28 +811,119 @@ export class App {
   private hasActivePractice() {
     return this.playMode === "play" && this.game.history.length > 0 && !this.gameResult;
   }
+  private practiceCandidate(ref: string) {
+    const session = this.state.practiceSession;
+    return candidateByRef(this.state, ref, session?.status === "active" ? { goal: session.goal, seed: session.seed } : { goal: this.todayGoal });
+  }
+
+  private activityTitle(candidate: ActivityCandidate) {
+    const copy = practiceCopy[this.state.settings.language];
+    const generic = copy.kindTitles[candidate.kind];
+    const id = candidate.ref.slice(candidate.ref.lastIndexOf(":") + 1);
+    if (candidate.kind === "personal-repair") {
+      const title = this.state.blunders.find((item) => item.id === candidate.ref.slice("repair:".length))?.title;
+      return title ? `${generic} · ${title}` : generic;
+    }
+    if (candidate.kind === "opening") return `${generic} · ${openings.find((item) => item.id === id)?.title || id}`;
+    if (candidate.kind === "endgame") return `${generic} · ${endgames.find((item) => item.id === id)?.title || id}`;
+    if (candidate.kind === "master") return `${generic} · ${masters.find((item) => item.id === id)?.title || id}`;
+    return generic;
+  }
+
   private todayHtml() {
     const profile = buildLearningProfile(this.state);
-    const next = profile.recommendations[0];
-    const resumable = this.hasActivePractice();
-    const title = resumable ? "Return to your board" : next.title;
-    const reason = resumable
-      ? "Your practice position is still here. Continue when you are ready; there is no clock to beat unless you chose one."
-      : next.reason;
-    const action = resumable ? "Resume practice" : next.action;
-    const dueLines = Object.values(this.state.srs).filter((item) => due(item)).length;
-    return `<div class="workspace-heading"><div><span class="overline">TODAY · YOUR PRACTICE</span><h1>One useful move is enough.</h1><p>A quiet next step, shaped by your practice on this device.</p></div><span class="current-mode">PRIVATE & OFFLINE-READY <span class="status-dot"></span></span></div>
-      <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${resumable ? "WELCOME BACK" : "RECOMMENDED NEXT"}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${btn("today-start", esc(action), "primary")}<p class="helper">No streaks to protect and no rating to prove. Choose one useful thing, then stop when you have had enough.</p></section>
-      <aside class="today-details" aria-labelledby="today-details-title"><h2 id="today-details-title">Your practice, at a glance</h2><div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>Learning activities<br>this week</span></div><div><b>${dueLines}</b><span>Opening lines<br>due for review</span></div></div><p>${profile.recordedAttempts ? "Recommendations use your local games and exercise history. You can inspect the evidence at any time." : "Start with a gentle baseline. Stillpoint will explain its recommendations as your history grows."}</p><div class="today-links"><button class="btn" type="button" data-view="play">Free practice</button><button class="btn" type="button" data-view="path">View learning path</button></div><p class="helper">Everything stays on this device. Export a backup before clearing browser storage.</p></aside></div>`;
+    const copy = practiceCopy[this.state.settings.language];
+    const session = this.state.practiceSession?.status === "active" ? this.state.practiceSession : null;
+    const current = currentPracticeActivity(this.state);
+    const next = current ? this.practiceCandidate(current.ref) : recommendActivities(this.state, { goal: this.todayGoal, limit: 1 })[0];
+    const resumableBoard = !session && this.hasActivePractice();
+    const title = resumableBoard ? copy.returnBoard : next ? this.activityTitle(next) : copy.noActivity;
+    const reason = resumableBoard ? copy.returnBoardReason : next ? copy.reasons[next.reasonCode] : copy.noActivityDetail;
+    const action = resumableBoard || current?.status === "active" || next?.resume ? copy.resume : copy.begin;
+    const dueLines = openingSrsEntries(this.state.srs).filter(([, item]) => due(item)).length;
+    const goal = session?.goal || this.todayGoal;
+    const duration = session?.duration || this.todayDuration;
+    const goals = (["adaptive", "tactics", "openings", "visualization", "calculation", "endgames", "study", "play"] as PracticeGoal[])
+      .map((id) => `<option value="${id}" ${id === goal ? "selected" : ""}>${esc(copy.goals[id])}</option>`).join("");
+    const durations = ([5, 15, 30, "open"] as PracticeDuration[])
+      .map((id) => `<option value="${id}" ${id === duration ? "selected" : ""}>${esc(copy.durations[String(id)])}</option>`).join("");
+    const progress = session && current ? practiceText(copy.progress, { current: session.currentIndex + 1, total: session.activities.length, duration: copy.durations[String(duration)] }) : "";
+    return `<div class="workspace-heading"><div><span class="overline">${esc(copy.eyebrow)}</span><h1>${esc(copy.heading)}</h1><p>${esc(copy.intro)}</p></div><span class="current-mode">${esc(copy.privacy)} <span class="status-dot"></span></span></div>
+      <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label><select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label><select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
+      <aside class="today-details" aria-labelledby="today-details-title"><h2 id="today-details-title">${esc(copy.glance)}</h2><div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>${esc(copy.weeklyActivities)}</span></div><div><b>${dueLines}</b><span>${esc(copy.dueOpeningLines)}</span></div></div><p>${esc(profile.recordedAttempts ? copy.evidenceDetail : copy.baselineDetail)}</p><div class="today-links"><button class="btn" type="button" data-view="play">${esc(copy.free)}</button><button class="btn" type="button" data-view="path">${esc(copy.path)}</button></div><p class="helper">${esc(copy.backupReminder)}</p></aside></div>`;
   }
+
+  private async updatePractice(operation: (state: SaveState) => SaveState, notice = "") {
+    if (this.practiceBusy) return false;
+    this.practiceBusy = true;
+    this.render();
+    let saved = false;
+    try {
+      await this.runStateTransition(operation);
+      this.practiceNotice = notice;
+      saved = true;
+    } catch {
+      this.practiceNotice = practiceCopy[this.state.settings.language].storageError;
+      this.announce(this.practiceNotice);
+    } finally {
+      this.practiceBusy = false;
+      this.render();
+    }
+    return saved;
+  }
+
+  private async continuePracticeSession() {
+    const saved = await this.updatePractice((state) => recoverPracticeSession(state, Date.now()));
+    if (!saved) return;
+    const current = currentPracticeActivity(this.state);
+    if (!current) { if (this.view !== "today") this.switchView("today"); return; }
+    const candidate = this.practiceCandidate(current.ref);
+    if (!candidate) { this.switchView("today"); return; }
+    await this.openActivity(candidate);
+  }
+
   private wireToday() {
-    this.bind("today-start", () => {
-      if (this.hasActivePractice()) this.switchView("play");
-      else {
-        const next = buildLearningProfile(this.state).recommendations[0];
-        if (next) this.openRecommendation(next);
+    this.onChange("today-goal", (value) => {
+      if (["adaptive", "tactics", "openings", "visualization", "calculation", "endgames", "study", "play"].includes(value)) {
+        this.todayGoal = value as PracticeGoal;
+        if (this.state.practiceSession?.status === "active") void this.updatePractice((state) => changePracticeGoal(state, this.todayGoal, Date.now()));
+        else this.render();
       }
     });
+    this.onChange("today-duration", (value) => {
+      this.todayDuration = value === "open" ? "open" : Number(value) as PracticeDuration;
+      this.render();
+    });
+    this.bind("today-start", () => {
+      if (this.state.practiceSession?.status !== "active" && this.hasActivePractice()) { this.switchView("play"); return; }
+      if (this.state.practiceSession?.status === "active") { void this.continuePracticeSession(); return; }
+      void (async () => {
+        const now = Date.now();
+        const saved = await this.updatePractice((state) => createPracticeSession(state, {
+          id: `practice:${crypto.randomUUID()}`, seed: crypto.randomUUID(), goal: this.todayGoal, duration: this.todayDuration, now,
+        }));
+        if (saved) await this.continuePracticeSession();
+      })();
+    });
+    this.bind("today-skip", () => {
+      const current = currentPracticeActivity(this.state);
+      if (current) {
+        void (async () => {
+          const saved = await this.updatePractice((state) => skipPracticeActivity(state, current.ref, Date.now()), practiceCopy[this.state.settings.language].activitySkipped);
+          if (saved) await this.continuePracticeSession();
+        })();
+      } else {
+        const next = recommendActivities(this.state, { goal: this.todayGoal, limit: 1 })[0];
+        if (!next) return;
+        void this.updatePractice((state) => {
+          const nextState = structuredClone(state);
+          nextState.practiceSkips.unshift({ id: `standalone:${crypto.randomUUID()}`, ref: next.ref, at: Date.now() });
+          nextState.practiceSkips = nextState.practiceSkips.slice(0, 100);
+          return nextState;
+        }, practiceCopy[this.state.settings.language].activitySkipped);
+      }
+    });
+    this.bind("today-end", () => void this.updatePractice((state) => endPracticeSession(state, Date.now())));
   }
   private activityLabel(key: string) {
     const separator = key.indexOf(":");
@@ -757,12 +952,14 @@ export class App {
 
   private pathHtml() {
     const profile = buildLearningProfile(this.state);
+    const copy = practiceCopy[this.state.settings.language];
+    const candidates = recommendActivities(this.state, { limit: 4 });
     const insight = profile.growthEdge
       ? `<b>Growth edge:</b> ${esc(profile.growthEdge.label)}. <b>Relative strength:</b> ${esc(profile.strongest?.label || "Still emerging")}. These are practice signals from your local history, not ratings or fixed traits.`
       : profile.strongest
         ? `<b>Emerging strength:</b> ${esc(profile.strongest.label)}. Practice other areas to build a broader, more useful baseline.`
         : "Complete a few activities to establish a baseline. Stillpoint will keep recommendations varied until enough evidence exists.";
-    const recommendations = profile.recommendations.map((recommendation, index) => `<article class="recommendation-card"><span class="recommendation-number">0${index + 1}</span><div><h3>${esc(recommendation.title)}</h3><p>${esc(recommendation.reason)}</p></div><button class="btn ${index === 0 ? "primary" : ""}" type="button" data-recommendation="${index}">${esc(recommendation.action)}</button></article>`).join("");
+    const recommendations = candidates.map((candidate, index) => `<article class="recommendation-card"><span class="recommendation-number">0${index + 1}</span><div><h3>${esc(this.activityTitle(candidate))}</h3><p>${esc(copy.reasons[candidate.reasonCode])}</p></div><button class="btn ${index === 0 ? "primary" : ""}" type="button" data-recommendation="${index}">${esc(copy.open)}</button></article>`).join("");
     const skills = profile.skills.map((skill) => `<div class="skill-row"><div class="skill-heading"><span>${esc(skill.label)}</span><b>${skill.score}</b></div><meter min="0" max="100" value="${skill.score}" aria-label="${esc(skill.label)} practice readiness">${skill.score}%</meter><small>${skill.status} · ${skill.evidence} evidence${skill.recentChange === null ? "" : ` · recent ${skill.recentChange > 0 ? "+" : ""}${skill.recentChange} pp`}</small></div>`).join("");
     const recent = [...this.state.learning].sort((a, b) => b.timestamp - a.timestamp).slice(0, 6);
     const activity = recent.length ? recent.map((attempt) => {
@@ -773,18 +970,37 @@ export class App {
       return `<div class="activity-row"><span><b>${esc(skill.label)}</b><small>${esc(this.activityLabel(baseAttemptKey(attempt.key)))}</small></span><span class="activity-result ${successfulOutcome(outcome) ? "positive" : ""}">${outcomeLabel(outcome)} · ${when}</span></div>`;
     }).join("") : `<p class="helper">Your completed exercises will appear here. Nothing leaves this device.</p>`;
     return `<div class="workspace-heading"><div><span class="overline">YOUR LEARNING PATH</span><h1>Practice what matters next</h1><p>A changing plan shaped by your games, recall, mistakes, and training history.</p></div><span class="current-mode">LOCAL & EXPLAINABLE <span class="status-dot"></span></span></div>
-      <div class="path-overview"><section class="panel path-intro"><span class="overline">A LIVING PRACTICE</span><h2>${profile.recordedAttempts ? "Your path is adapting" : "Begin with a gentle baseline"}</h2><p>${insight}</p><div class="metrics wide"><div><b>${profile.recentAttempts}</b><small>Attempts · 7 days</small></div><div><b>${this.state.games.filter((game) => !game.mode || game.mode === "play").length}</b><small>Practice games</small></div><div><b>${Object.values(this.state.srs).filter((item) => due(item)).length}</b><small>Lines due</small></div></div></section>
+      <div class="path-overview"><section class="panel path-intro"><span class="overline">A LIVING PRACTICE</span><h2>${profile.recordedAttempts ? "Your path is adapting" : "Begin with a gentle baseline"}</h2><p>${insight}</p><div class="metrics wide"><div><b>${profile.recentAttempts}</b><small>Attempts · 7 days</small></div><div><b>${this.state.games.filter((game) => !game.mode || game.mode === "play").length}</b><small>Practice games</small></div><div><b>${openingSrsEntries(this.state.srs).filter(([, item]) => due(item)).length}</b><small>Lines due</small></div></div></section>
       <section class="panel"><span class="overline">HOW TO READ THIS</span><h2>Signals, not judgments</h2><p>Readiness combines observed outcomes, recency, and a small neutral prior. Confidence grows with evidence. It is not Elo, a diagnosis, or a prediction of your potential.</p><p class="helper">Recommendations always open the existing local exercises; no account or remote analysis is used.</p></section></div>
-      <div class="learning-grid"><section class="panel"><span class="overline">RECOMMENDED NEXT</span><h2>Your next four steps</h2><div class="recommendation-list">${recommendations}</div></section><section class="panel"><span class="overline">PRACTICE PROFILE</span><h2>Strengths & growth edges</h2><div class="skill-list">${skills}</div></section></div>
+      <div class="learning-grid"><section class="panel"><span class="overline">RECOMMENDED NEXT</span><h2>Your next four steps</h2><div class="recommendation-list">${recommendations}</div></section><section class="panel"><span class="overline">PRACTICE PROFILE</span><h2>Strengths & growth edges</h2><p class="helper">${esc(practiceExtraCopy[this.state.settings.language].legacyScope)}</p><div class="skill-list">${skills}</div></section></div>
       ${this.competencyHtml()}
       ${this.evidenceHtml()}
       <section class="panel activity-panel"><span class="overline">RECENT LEARNING</span><h2>Your practice trail</h2>${activity}</section>`;
   }
 
   private competencyHtml() {
-    const profile = buildCompetencyProfile(this.state);
-    const cards = profile.map((item) => `<article class="competency-card"><div class="competency-meta"><span class="competency-state">${esc(item.state)}</span><span>${item.evidence} evidence · ${item.confidence}% confidence</span></div><h3>${esc(item.definition.name)}</h3><p>${esc(item.definition.description)}</p>${item.regressed ? `<p><b>Review signal:</b> recent delayed evidence weakened; peak ${esc(item.peakState)} remains in history.</p>` : ""}<details><summary>Why this state?</summary><p><b>Observed:</b> ${item.independent} independent · ${item.retained} delayed · ${item.transferred} observed-new transfer.</p><p><b>Success:</b> ${esc(item.definition.successCriteria)}</p><p><b>Advancement requires:</b> ${esc(item.definition.advancementEvidence)}</p><p><b>Reinforce with:</b> ${esc(item.definition.reinforcement)}</p></details></article>`).join("");
-    return `<section class="panel competency-panel"><span class="overline">COMPETENCY GRAPH · VERSION 1</span><h2>What your practice demonstrates</h2><p class="helper">Current ability and evidence confidence are separate. States can regress when delayed recall weakens; earlier accomplishments remain in history.</p><div class="competency-grid">${cards}</div></section>`;
+    const language = this.state.settings.language;
+    const copy = competencyCopy[language];
+    const translate = (source: string) => translateText(source, language);
+    const cards = buildCompetencyProfile(this.state).map((item) => {
+      const observation = item.independent >= 2
+        ? competencyText(copy.independentPositions, { count: item.independent })
+        : item.independent === 1 ? copy.oneIndependent
+          : item.assisted + item.corrected > 0 ? copy.guidedEvidence
+            : item.evidence > 0 ? copy.noIndependent : copy.noEvidence;
+      const retention = item.delayed === 0 ? copy.retentionNotAssessed
+        : competencyText(copy.retentionCurrent, { current: item.currentRetained, total: item.retained });
+      const transfer = item.transferred === 0 ? copy.transferLimited
+        : item.transferred === 1 ? copy.transferFamily
+          : competencyText(copy.transferFamilies, { count: item.transferred });
+      const supply = item.assessment.authoredPositions === 0 ? "" : `<div class="competency-supply"><b>${esc(copy.assessment)}</b><p>${esc(competencyText(copy.supply, {
+        authored: item.assessment.authoredPositions,
+        eligible: item.assessment.eligiblePositions,
+        deliverable: item.assessment.deliverablePositions,
+      }))}</p>${item.assessment.status === "exhausted" ? `<p>${esc(copy.supplyExhausted)}</p>` : item.assessment.status === "not-playable" ? `<p>${esc(copy.supplyNotPlayable)}</p>` : ""}</div>`;
+      return `<article class="competency-card" data-competency="${esc(item.definition.id)}"><div class="competency-meta"><span class="competency-state">${esc(copy.states[item.state])}</span><span>${esc(copy.evidenceStrength)} · ${esc(copy.strengths[item.evidenceStrength])}</span></div><h3>${esc(translate(item.definition.name))}</h3><p>${esc(translate(item.definition.description))}</p><p>${esc(observation)}</p><p>${esc(retention)}</p><p>${esc(transfer)}</p>${item.regressed ? `<p class="competency-regression">${esc(copy.reviewWeakened)}</p>` : ""}${item.peakInterpretationVersion === 1 ? `<p class="competency-legacy-peak">${esc(competencyText(copy.historicalPeak, { state: copy.states[item.peakState] }))}</p>` : ""}${supply}<p class="competency-next"><b>${esc(copy.next)}:</b> ${esc(copy.directions[item.nextPractice])}</p><details><summary>${esc(copy.why)}</summary><p>${esc(competencyText(copy.counts, { independent: item.independent, retained: item.retained, transferred: item.transferred }))}</p><p><b>${esc(copy.success)}:</b> ${esc(translate(item.definition.successCriteria))}</p><p><b>${esc(copy.advancement)}:</b> ${esc(translate(item.definition.advancementEvidence))}</p><p><b>${esc(copy.reinforcement)}:</b> ${esc(translate(item.definition.reinforcement))}</p></details></article>`;
+    }).join("");
+    return `<section class="panel competency-panel"><span class="overline">${esc(copy.eyebrow)}</span><h2>${esc(copy.title)}</h2><p class="helper">${esc(copy.intro)}</p><div class="competency-grid">${cards}</div></section>`;
   }
   private evidenceHtml() {
     const evidence = buildLearningEvidence(this.state);
@@ -792,6 +1008,7 @@ export class App {
     const recallTotal = recall.independent + recall.corrected + recall.assisted + recall.unsuccessful + recall.revealed;
     const metric = (done: number, total: number, label: string) => `<div><b>${total ? `${done}/${total}` : "—"}</b><small>${label}</small></div>`;
     const notes: string[] = [];
+    if (this.state.learning.some((attempt) => attempt.lesson)) notes.push(competencyCopy[this.state.settings.language].legacySeparation);
     if (recall.assisted) notes.push(`${recall.assisted} completion${recall.assisted === 1 ? "" : "s"} used a hint and ${recall.assisted === 1 ? "is" : "are"} counted separately, not as independent recall.`);
     if (recall.corrected) notes.push(`${recall.corrected} corrected completion${recall.corrected === 1 ? " is" : "s are"} useful repair evidence, not first-attempt independence.`);
     if (recall.revealed) notes.push(`${recall.revealed} answer${recall.revealed === 1 ? " was" : "s were"} revealed for instruction and scheduled for reassessment.`);
@@ -802,17 +1019,30 @@ export class App {
     return `<section class="panel evidence-panel"><span class="overline">EVIDENCE OF LEARNING</span><h2>Is it sticking?</h2><p class="helper">Three measures, computed on this device only. They describe your recorded practice — not your potential.</p><div class="metrics wide evidence-metrics">${metric(recall.independent, recallTotal, "Independent recall · first-attempt openings and repairs without hints")}${metric(evidence.retention.retained, evidence.retention.delayed, "Delayed retention · own mistakes re-solved a day or more later")}${metric(evidence.transfer.transferred, evidence.transfer.attempts, "Transfer · verified ideas solved in observed-new positions")}</div>${notes.length ? `<p class="helper">${notes.map(esc).join(" ")}</p>` : ""}</section>`;
   }
   private wirePath() {
-    const profile = buildLearningProfile(this.state);
+    const candidates = recommendActivities(this.state, { limit: 4 });
     document.querySelectorAll<HTMLButtonElement>("[data-recommendation]").forEach((button) => {
       button.addEventListener("click", () => {
-        const recommendation = profile.recommendations[Number(button.dataset.recommendation)];
-        if (recommendation) this.openRecommendation(recommendation);
+        const candidate = candidates[Number(button.dataset.recommendation)];
+        if (candidate) void this.openActivity(candidate);
       });
     });
   }
-  private openRecommendation(recommendation: Recommendation) {
-    if (recommendation.area === "openings") {
-      if (recommendation.key && openings.some((opening) => opening.id === recommendation.key)) this.openingId = recommendation.key;
+
+  private async openActivity(candidate: ActivityCandidate) {
+    const { ref } = candidate;
+    if (candidate.destination === "course") {
+      if (this.view !== "course") this.switchView("course");
+      await this.courseController.startActivity(ref);
+      return;
+    }
+    const current = currentPracticeActivity(this.state);
+    if (current?.ref === ref) {
+      const saved = await this.updatePractice((state) => activatePracticeActivity(state, ref, undefined, Date.now()));
+      if (!saved) return;
+    }
+    if (candidate.destination === "openings") {
+      const id = ref.slice("opening:".length);
+      if (openings.some((opening) => opening.id === id)) this.openingId = id;
       this.openingMode = "drill";
       this.openingIndex = 0;
       this.openingCorrect = 0;
@@ -821,23 +1051,32 @@ export class App {
       this.openingRecorded = false;
       this.openingFeedback = "";
       this.openingLastSan = "";
-    } else if (recommendation.area === "visualization" || recommendation.area === "calculation") {
-      if (recommendation.mode && ["coordinates", "color", "knight", "calculation"].includes(recommendation.mode)) this.gym = recommendation.mode as typeof this.gym;
+    } else if (candidate.destination === "visualize") {
+      this.gym = candidate.kind === "calculation" ? "calculation" : "coordinates";
+      if (candidate.kind === "calculation") this.calculationId = ref.slice("calculation:".length);
       this.stopGymInterval();
       this.sprintStarted = false;
-    } else if (recommendation.area === "tactics") {
-      if (recommendation.key && this.state.blunders.some((blunder) => blunder.id === recommendation.key)) this.blunderId = recommendation.key;
+    } else if (candidate.destination === "blunders") {
+      this.blunderId = ref.slice("repair:".length);
+      this.blunderFilter = "all";
+      this.blunderCompletion = null;
+      this.blunderShowLesson = false;
       this.blunderFeedback = "";
-    } else if (recommendation.area === "endgames") {
-      if (recommendation.key && endgames.some((endgame) => endgame.id === recommendation.key)) this.endgameId = recommendation.key;
+      this.transfer = null;
+      this.transferOffer = null;
+    } else if (candidate.destination === "endgames") {
+      this.endgameId = ref.slice("endgame:".length);
       this.playMode = "play";
-    } else if (recommendation.area === "study") {
-      if (recommendation.key && masters.some((master) => master.id === recommendation.key)) this.masterId = recommendation.key;
+    } else if (candidate.destination === "masters") {
+      this.masterId = ref.slice("master:".length);
       this.masterMode = "guess";
       this.masterIndex = this.currentMaster().notes[0].ply;
       this.masterFeedback = "";
+      this.masterCompleted = false;
+    } else if (candidate.destination === "play") {
+      this.playMode = "play";
     }
-    this.switchView(recommendation.target);
+    this.switchView(candidate.destination);
   }
   private decisionEntry() {
     return this.decisionReview ? this.reviews.find((review) => review.ply === this.decisionReview!.reviewPly) || null : null;
@@ -1161,7 +1400,7 @@ export class App {
       .filter((item) => !item.starter && !item.archived && item.pattern === pattern && item.id !== origin.id)
       .map((item) => ({ id: item.id, pattern, fen: item.fen, best: item.best, title: item.title, lesson: item.lesson || "" }));
     const selected = selectTransferCandidate(
-      [...personal, ...transferPuzzles.filter((puzzle) => puzzle.pattern === pattern)],
+      [...personal, ...transferEligibleCandidates(transferPuzzles, pattern)],
       origin.fen,
       this.state.exposures,
       this.state.exposureTrackingStartedAt,
@@ -1681,7 +1920,7 @@ export class App {
     this.player = line.side;
     this.lastArrow = null;
     this.expose(g.fen(), `opening:${line.id}`, this.openingMode === "walk" ? "lesson" : "puzzle");
-    if (this.openingMode === "drill") {
+    if (this.openingMode === "drill" && this.openingIndex < line.moves.length) {
       const active = this.activeAttempt(`opening:${line.id}`, g.fen());
       this.openingHints = active.hintLevel;
       this.openingErrors = active.incorrectAttempts;
@@ -2389,7 +2628,7 @@ export class App {
     const offerText = offer?.novelty === "new" ? "An observed-new position is ready." : offer?.novelty === "unestablished" ? "A candidate is ready, but its novelty is unestablished." : "Only familiar practice is available; it will not count as new-position transfer.";
     const side = this.panel(
       "Observe → repair → understand",
-      `<div class="repair-steps" aria-label="Repair progress"><span class="current">Observe</span><span>Attempt</span><span>Understand</span><span>Transfer</span></div><p>${b.starter ? "This is a practice pattern, not one of your mistakes. Find checkmate in one move." : "This position came from your game. Look for a stronger continuation, without rushing."}</p><p class="coach-box">${b.starter ? "In the played example" : "In your game"}, the move was <b>${esc(b.bad)}</b>. Your first response is evidence; later comparison and retries do not rewrite it.</p><form id="blunder-move-form" class="inline-form"><input id="blunder-move" aria-label="Answer the blunder puzzle" placeholder="Best move, SAN or UCI" ${completed ? "disabled" : ""}><button class="btn primary" type="submit" ${completed ? "disabled" : ""}>Check</button></form><p class="helper">${esc(this.blunderFeedback || this.blunderHintText(b, hintLevel))}</p>${showLesson ? this.moveLesson(b.fen, b.best, this.blunderLesson(b)) : ""}<div class="button-row">${completed ? btn("blunder-retry", "Retry from the original position", "primary") : btn("blunder-hint", hintLabel)}${b.archived ? btn("blunder-restore", "Restore") : btn("blunder-archive", "Archive")}${btn("blunder-defer", "Defer 3 days")}${btn("blunder-delete", "Delete record")}</div>${offer ? `<div class="section-rule"></div><p class="decision-note">${esc(offerText)}</p><div class="button-row">${btn("transfer-start", offer.novelty === "new" ? "Start transfer test" : "Practice the pattern", "primary")}</div>` : ""}<div class="section-rule"></div><div class="subtabs bank-filters">${filters}</div><div class="button-row">${btn("blunder-recommended", "Recommended review", "primary")}</div><h3>Positions · ${visible.length}</h3><div class="bank-list">${list}</div>`,
+      `<div class="repair-steps" aria-label="Repair progress"><span class="current">Observe</span><span>Attempt</span><span>Understand</span><span>Transfer</span></div><p>${b.starter ? "This is a practice pattern, not one of your mistakes. Find checkmate in one move." : "This position came from your game. Look for a stronger continuation, without rushing."}</p><p class="coach-box">${b.starter ? "In the played example" : "In your game"}, the move was <b>${esc(b.bad)}</b>. Your first response is evidence; later comparison and retries do not rewrite it.</p><form id="blunder-move-form" class="inline-form"><input id="blunder-move" aria-label="Answer the blunder puzzle" placeholder="Best move, SAN or UCI" ${completed ? "disabled" : ""}><button class="btn primary" type="submit" ${completed ? "disabled" : ""}>Check</button></form><p class="helper">${esc(this.blunderFeedback || this.blunderHintText(b, hintLevel))}</p>${showLesson ? this.moveLesson(b.fen, b.best, this.blunderLesson(b)) : ""}${personalLessonRef(b) ? `<div class="related-lesson">${btn("blunder-related", esc(practiceExtraCopy[this.state.settings.language].relatedLesson))}<p>${esc(practiceExtraCopy[this.state.settings.language].relatedLessonDetail)}</p></div>` : ""}<div class="button-row">${completed ? btn("blunder-retry", "Retry from the original position", "primary") : btn("blunder-hint", hintLabel)}${b.archived ? btn("blunder-restore", "Restore") : btn("blunder-archive", "Archive")}${btn("blunder-defer", "Defer 3 days")}${btn("blunder-delete", "Delete record")}</div>${offer ? `<div class="section-rule"></div><p class="decision-note">${esc(offerText)}</p><div class="button-row">${btn("transfer-start", offer.novelty === "new" ? "Start transfer test" : "Practice the pattern", "primary")}</div>` : ""}<div class="section-rule"></div><div class="subtabs bank-filters">${filters}</div><div class="button-row">${btn("blunder-recommended", "Recommended review", "primary")}</div><h3>Positions · ${visible.length}</h3><div class="bank-list">${list}</div>`,
       "PATTERNS, NOT PUNISHMENT",
     );
     return this.layout("Blunder Bank", "05 / BLUNDERS", "Turn a verified decision into durable understanding.", this.boardShell(`<span>${b.starter ? "STARTER EXAMPLE" : "FROM YOUR GAMES"}</span><span>${esc(b.title)}</span>`), side, "Hints and answer exposure remain attached to the attempt, including after navigation or reload.");
@@ -2536,6 +2775,12 @@ export class App {
     $("blunder-move-form")?.addEventListener("submit", (event) => {
       event.preventDefault();
       void solve(($("blunder-move") as HTMLInputElement).value);
+    });
+    this.bind("blunder-related", () => {
+      const ref = personalLessonRef(b);
+      if (!ref) return;
+      this.switchView("course");
+      void this.courseController.startActivity(ref);
     });
     this.bind("blunder-hint", () => {
       if (!active) return;
@@ -2766,7 +3011,7 @@ export class App {
   }
   private settingsHtml() {
     const s = this.state;
-    const summary = `<div class="metrics wide"><div><b>${s.games.length}</b><small>Saved games</small></div><div><b>${s.blunders.length}</b><small>Blunders</small></div><div><b>${Object.keys(s.srs).length}</b><small>Trained lines</small></div></div>`;
+    const summary = `<div class="metrics wide"><div><b>${s.games.length}</b><small>Saved games</small></div><div><b>${s.blunders.length}</b><small>Blunders</small></div><div><b>${openingSrsEntries(s.srs).length}</b><small>Trained lines</small></div></div>`;
     const themeOptions = ([
       ["indigo", "Indigo Focus"],
       ["paper", "Lavender Paper"],

@@ -12,6 +12,8 @@ export type SRS = {
   lastReviewKind?: ReviewKind;
   relearning?: boolean;
   reinforcementCount?: number;
+  /** Stable lesson-attempt marker used to recover interrupted finalization. */
+  lastAttemptId?: string;
 };
 export const intervals = [0, 1, 3, 7, 14, 30] as const;
 export const DAY = 86_400_000;
