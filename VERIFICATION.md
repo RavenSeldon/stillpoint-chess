@@ -1,3 +1,32 @@
+# Verification record — December 4, 2026
+
+## First Light finishing release
+
+This finishing pass preserves the established chess, curriculum and evidence contracts. It adds the First Light presentation layer, locally bundled Fraunces with a Space Mono reading alternative, five persistent palettes, responsive control refinements, and localized appearance settings. It also fixes Black-opening autoplay when entering from Today or changing lines, with cancellation guards for stale opening timers.
+
+### Final observed checks
+
+| Check | Observed result |
+|---|---|
+| Clean production build | PASS — strict TypeScript and Vite; main bundle 644.22 kB, 215.63 kB gzip |
+| Unit tests | **186/186 passed** |
+| Static HTTP smoke | PASS at `/sample-repository/`; Stockfish WASM and manifest icons served |
+| Chromium + WebKit regression | **168/168 passed** (84 per browser) |
+| Focused course + responsive-copy gate | **42/42 passed** after the lesson-selector layout correction |
+| Offline package | **74 precached assets** from the clean build; cache `6d6927adff17` |
+| Real old-version upgrade | PASS — legacy settings/data, old export, old-backup merge, new export/overwrite, cache activation and offline reload |
+| Production navigation and layout | PASS — all 10 destinations at 375, 768, 1024 and 1440 px; no page-level horizontal overflow |
+| Fresh visual inspection | PASS — Today, Lessons, Settings and Play inspected in settled desktop/mobile frames across Neon Dao and Cosmic Aletheia |
+| Sampled contrast | PASS — selected body/muted/accent/primary pairs; lowest observed ratio **8.70:1** |
+| Runtime cleanliness | PASS — no browser console errors, page errors or HTTP errors in the final production capture and real upgrade |
+| `git diff --check` | PASS |
+
+The upgrade check initially compared the untouched legacy in-browser record against the migrated shape. It was corrected to compare the old build against the old schema, validate the migrated state with the new validator, and explicitly assert the visible `fraunces` default. The final upgrade run passed without weakening the other preservation assertions.
+
+The release deliberately retains the bounded 24-position curriculum and all prior evidentiary limitations. Automated WebKit and responsive tests are not physical-device or screen-reader certification; sampled contrast is not a complete accessibility audit. Existing non-fatal Vite CSS/chunk-size and Playwright color-environment warnings remain.
+
+---
+
 # Verification record — November 30, 2026
 
 ## Release scope

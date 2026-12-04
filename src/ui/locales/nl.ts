@@ -4,6 +4,14 @@ import type { LocaleDictionary } from "../localization.js";
 
 export const dutch: LocaleDictionary = {
   exact: {
+    "APPEARANCE": "WEERGAVE",
+    "Make room for focus": "Ruimte voor aandacht",
+    "Reading type": "Leeslettertype",
+    "Fraunces · Gentle": "Fraunces · Zacht",
+    "Space Mono · Precise": "Space Mono · Precies",
+    "Attention, one move at a time.": "Aandacht, één zet tegelijk.",
+    "Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.": "Koppen en lesteksten volgen je lettertype. Schaaknotatie blijft monospaced. Beide lettertypen werken offline.",
+
     ...contentNl,
     ...livingNl,
     "Stillpoint · A Chess Practice": "Stillpoint · Een schaakbeoefening",

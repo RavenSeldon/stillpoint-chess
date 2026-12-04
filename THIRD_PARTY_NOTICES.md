@@ -62,3 +62,9 @@ Other starter positions and exercise coaching are adapted or authored for this i
 ## Branding and network behavior
 
 The Stillpoint title, icons, and CSS were authored for this project. No third-party image CDN, remote font, advertising, analytics, or tracking script is included. Stockfish analysis runs locally; positions and games are not sent to an analysis API.
+
+## First Light typography
+
+Fraunces by the Fraunces Project Authors (Undercase Type) is bundled locally in regular and semibold weights, downloaded from Google Fonts. Licensed under the SIL Open Font License 1.1; see `public/fonts/OFL-Fraunces.txt`. Source: https://github.com/undercasetype/Fraunces.
+
+Space Mono by the Space Mono Project Authors is bundled locally in regular and bold weights. Licensed under the SIL Open Font License 1.1; see `public/fonts/OFL-SpaceMono.txt`. Source: https://github.com/googlefonts/spacemono.

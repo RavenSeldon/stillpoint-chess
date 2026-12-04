@@ -4,6 +4,14 @@ import type { LocaleDictionary } from "../localization.js";
 
 export const chinese: LocaleDictionary = {
   exact: {
+    "APPEARANCE": "外观",
+    "Make room for focus": "为专注留白",
+    "Reading type": "阅读字体",
+    "Fraunces · Gentle": "Fraunces · 柔和",
+    "Space Mono · Precise": "Space Mono · 精确",
+    "Attention, one move at a time.": "专注，当下一步。",
+    "Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.": "标题和课程文字使用所选字体。棋谱保持等宽。两种字体均可离线使用。",
+
     ...contentZh,
     ...livingZh,
     "Stillpoint · A Chess Practice": "Stillpoint · 国际象棋修习",

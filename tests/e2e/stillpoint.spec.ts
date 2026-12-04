@@ -144,11 +144,11 @@ test("all five colour themes are distinct and persist after reload", async ({ pa
   await expect(select.locator("option")).toHaveCount(5);
   const backgrounds = new Set<string>();
   const expected = {
-    indigo: "rgb(5, 5, 24)",
+    indigo: "rgb(0, 0, 0)",
     paper: "rgb(241, 240, 237)",
     forest: "rgb(16, 27, 24)",
     ember: "rgb(246, 234, 217)",
-    cosmos: "rgb(9, 10, 27)",
+    cosmos: "rgb(8, 21, 34)",
   };
   for (const theme of ["indigo", "paper", "forest", "ember", "cosmos"] as const) {
     await select.selectOption(theme);
@@ -163,6 +163,18 @@ test("all five colour themes are distinct and persist after reload", async ({ pa
   await expect(page.locator("body")).toHaveAttribute("data-theme", "cosmos");
   await expect(page.locator("#theme-select")).toHaveValue("cosmos");
   await page.locator("#theme-select").selectOption("indigo");
+  await expect(page.locator("#typography-select")).toHaveValue("fraunces");
+  await expect(page.locator(".type-preview")).toHaveCSS("font-family", /Fraunces/);
+  await page.locator("#typography-select").selectOption("mono");
+  await expect(page.locator(".type-preview")).toHaveCSS("font-family", /Space Mono/);
+  await page.reload();
+  await page.getByRole("button", { name: "Data & Privacy" }).click();
+  await expect(page.locator("#typography-select")).toHaveValue("mono");
+  await expect(page.locator("body")).toHaveAttribute("data-typography", "mono");
+  await page.locator("#typography-select").selectOption("fraunces");
+  await expect(page.locator(".type-preview")).toHaveCSS("font-family", /Fraunces/);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('16px "Fraunces"'))).toBe(true);
 });
 
 test("view motion, mobile tab centering, and reduced motion remain unobtrusive", async ({ page }) => {

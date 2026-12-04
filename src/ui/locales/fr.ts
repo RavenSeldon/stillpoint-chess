@@ -4,6 +4,14 @@ import type { LocaleDictionary } from "../localization.js";
 
 export const french: LocaleDictionary = {
   exact: {
+    "APPEARANCE": "APPARENCE",
+    "Make room for focus": "Faire place à la concentration",
+    "Reading type": "Typographie de lecture",
+    "Fraunces · Gentle": "Fraunces · Douce",
+    "Space Mono · Precise": "Space Mono · Précise",
+    "Attention, one move at a time.": "L’attention, un coup à la fois.",
+    "Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.": "Les titres et les leçons suivent votre typographie. La notation reste à chasse fixe. Les deux polices fonctionnent hors ligne.",
+
     ...contentFr,
     ...livingFr,
     "Stillpoint · A Chess Practice": "Stillpoint · Une pratique des échecs",

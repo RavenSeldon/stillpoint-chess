@@ -1,4 +1,4 @@
-# Stillpoint · A Chess Practice
+# Stillpoint: First Light
 
 Stillpoint is a private, local-first chess training web app for desktop and mobile browsers. It combines legal chess, a real local Stockfish opponent and coach, opening recall, visualization exercises, objective-based endgame practice, a Blunder Bank, classical game study, and exportable progress.
 
@@ -28,7 +28,7 @@ The deployable static site is generated in `dist/`. Do not open it through `file
 - **Optional beginner teaching:** a dismissible first-game guide, plain-language notation readings, concrete explanations for both sides’ latest moves, and honest descriptions of engine preferences. One persistent guidance switch controls onboarding and extended lessons without removing core controls, answers, reviews, or progress.
 - **Today:** a calm home view with one primary next step, an explainable recommendation from existing learning history, weekly activity and review counts, free practice, and direct resumption of an unfinished board. Recent practice recovery still opens the board directly.
 - **Learning Path:** four actionable recommendations, seven practice-readiness signals, relative strengths and growth edges, recent trends, evidence labels, and an activity trail. Eleven playable competencies distinguish independent, delayed, and observed-new transfer evidence, show confidence separately, and can regress after delayed-recall failure. Eight authored transfer positions cover four recognized tactical families: mate in one, loose material, forks, and absolute pins. Every recommendation opens a real local exercise.
-- **Four complete themes:** Indigo Focus, Lavender Paper, Forest Quiet, and Ember Study, each with coordinated navigation, panels, controls, and board colors. Legacy light/dark preferences migrate automatically.
+- **Five complete themes:** Neon Dao (jet black, cyan and pink), Cosmic Aletheia (midnight blue and starlight gold), Lavender Paper, Forest Quiet, and Ember Study, each with coordinated navigation, panels, controls, and board colors. Legacy light/dark preferences migrate automatically. Appearance settings offer locally bundled Fraunces or Space Mono for headings and lesson text; the preference survives reload and backup/restore.
 - **Language and reading access:** English by default, with complete Simplified Chinese, French, and Dutch localization across navigation, settings, course content, dynamic feedback, dialogs, and accessibility labels; persistent larger-text and reduced-motion options; a keyboard skip link; decorative navigation icons hidden from assistive technology. Chess notation, player names, and the Stillpoint name remain unchanged.
 - **Modern visual system:** locally bundled scalable Cburnett SVG pieces, clear selection/capture states, last-move highlights, short moved-piece glides, gentle view/theme transitions, tactile controls, reduced-motion support, and responsive navigation that centers the active mobile tab.
 - **Real local engine:** Stockfish 19 Lite, single-threaded JS/WASM, running in a Web Worker. Six bounded difficulty tiers are descriptive presets, not calibrated Elo ratings. MultiPV analysis keeps up to three candidate lines separate, with their own achieved depth, nodes, typed scores, and legal PVs.
@@ -110,7 +110,8 @@ Browser tests exercise the production build, not only the development server. Se
 - `src/core/learning/explanations.ts`: legal move decoding and observable teaching facts in English, Simplified Chinese, French, and Dutch.
 - `src/core/eval`, `src/core/srs`, `src/core/storage`: evaluation math, memory schedule, learning-history and preference validation, and local persistence.
 - `src/data`: opening, calculation, endgame, and classical-game content with legality and explanation-coverage tests; `src/data/locales` holds the translated course dictionaries.
-- `src/ui`: accessible custom board, Learning Path, training views, optional guidance, and four persistent themes; `src/ui/localization.ts` and `src/ui/locales` translate full renders, subsequent DOM updates, composed feedback, and accessibility attributes.
+- `src/ui`: accessible custom board, Learning Path, training views, optional guidance, and five persistent themes; `src/ui/localization.ts` and `src/ui/locales` translate full renders, subsequent DOM updates, composed feedback, and accessibility attributes.
+- `public/first-light.css`: palette tokens, locally bundled reading fonts, and the First Light presentation layer. The original theme IDs remain stable for saved preferences.
 - `scripts/package.mjs`: content-hashed, release-versioned offline precache generation.
 
 No account, analytics, remote chess API, runtime CDN, or third-party cookie is used. Normal requests to the static host still occur when online.

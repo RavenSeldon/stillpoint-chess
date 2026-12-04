@@ -100,16 +100,16 @@ async function writeState(page, state) {
   }, state);
 }
 
-function assertPreserved(state, label) {
+function assertPreserved(state, label, expectedState = expected) {
   for (const key of ["settings", "srs", "exposures", "activeAttempts", "stats"]) {
-    assert.deepEqual(state[key], expected[key], `${label}: ${key} changed`);
+    assert.deepEqual(state[key], expectedState[key], `${label}: ${key} changed`);
   }
   const byId = (items) => [...items].sort((a, b) => a.id.localeCompare(b.id));
   for (const key of ["games", "blunders", "learning"]) {
-    assert.deepEqual(byId(state[key]), byId(expected[key]), `${label}: ${key} changed`);
+    assert.deepEqual(byId(state[key]), byId(expectedState[key]), `${label}: ${key} changed`);
   }
   assert.equal(new Set(state.learning.map((item) => item.id)).size, state.learning.length, `${label}: duplicate learning IDs`);
-  assert.equal(state.exposureTrackingStartedAt, expected.exposureTrackingStartedAt, `${label}: exposure tracking start changed`);
+  assert.equal(state.exposureTrackingStartedAt, expectedState.exposureTrackingStartedAt, `${label}: exposure tracking start changed`);
 }
 
 const problems = [];
@@ -125,7 +125,9 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('.navigation [data-view="settings"]').click();
   await page.locator("#export-backup").waitFor();
-  assertPreserved(await readState(page), "old build");
+  assertPreserved(await readState(page), "old build", oldState);
+  assert.equal(oldState.settings.typography, undefined, "Legacy fixture must not invent a typography preference");
+  assert.equal(expected.settings.typography, "fraunces", "Migration must add the documented default typography");
   const oldDownload = page.waitForEvent("download");
   await page.locator("#export-backup").click();
   const oldBackup = path.join(work, "old-backup.json");
@@ -159,9 +161,10 @@ try {
   await page.locator('[data-view="course"]').waitFor({ timeout: 30_000 });
   const cacheNames = await page.evaluate(() => caches.keys());
   assert.deepEqual(cacheNames, [`stillpoint-${newRevision}`], "Only the new production cache should remain");
-  assertPreserved(await readState(page), "upgraded build");
+  assertPreserved(validateNew(await readState(page)), "upgraded build");
 
   await page.locator('.navigation [data-view="settings"]').click();
+  assert.equal(await page.locator("#typography-select").inputValue(), "fraunces", "Upgraded UI must show the migrated typography default");
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#import-backup").setInputFiles(oldBackup);
   await page.waitForFunction(() => document.querySelector("#live")?.textContent?.includes("Backup imported successfully"));

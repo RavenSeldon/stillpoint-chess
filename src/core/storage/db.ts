@@ -137,6 +137,7 @@ export type SaveState = {
   };
   settings: {
     theme: Theme;
+    typography: "fraunces" | "mono";
     coords: boolean;
     sound: boolean;
     guidance: boolean;
@@ -161,7 +162,7 @@ export function freshState(): SaveState {
     lessonCompletions: {},
     practiceSkips: [],
     stats: { coordinateBest: 0, colorCorrect: 0, colorAttempts: 0, knightSolved: 0, calcSolved: 0, masterSolved: 0 },
-    settings: { theme: "indigo", coords: true, sound: false, guidance: true, language: "en", largeText: false, reduceMotion: false },
+    settings: { theme: "indigo", typography: "fraunces", coords: true, sound: false, guidance: true, language: "en", largeText: false, reduceMotion: false },
   };
 }
 
@@ -429,9 +430,11 @@ export function validateSave(data: unknown): SaveState {
 
   if (!x.settings || typeof x.settings !== "object") throw Error("Missing settings");
   const settings = x.settings as Record<string, unknown>;
+  if (settings.typography !== undefined && settings.typography !== "fraunces" && settings.typography !== "mono") throw Error("Invalid typography");
   if (typeof settings.coords !== "boolean" || typeof settings.sound !== "boolean" || (settings.guidance !== undefined && typeof settings.guidance !== "boolean") || (settings.language !== undefined && !(lessonLanguages as readonly string[]).includes(String(settings.language))) || (settings.largeText !== undefined && typeof settings.largeText !== "boolean") || (settings.reduceMotion !== undefined && typeof settings.reduceMotion !== "boolean")) throw Error("Invalid settings");
   p.settings = {
     theme: normalizeTheme(settings.theme),
+    typography: settings.typography === "mono" ? "mono" : "fraunces",
     coords: settings.coords,
     sound: settings.sound,
     guidance: settings.guidance !== false,

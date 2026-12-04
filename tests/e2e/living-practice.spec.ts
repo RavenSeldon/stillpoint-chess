@@ -8,6 +8,30 @@ import type { Blunder, PracticeSession } from "../../src/core/storage/db";
 import { practiceCopy } from "../../src/ui/practice-copy";
 
 const runtimeProblems = new WeakMap<Page, string[]>();
+
+test("Black opening recommendations and line changes play White's first move", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const blackLines = openings.filter((opening) => opening.side === "b");
+  const line = blackLines[0];
+  await updateState(page, (state, openingId) => {
+    state.srs[openingId] = {
+      attempts: 1, correctCount: 1, lapseCount: 0, intervalDays: 1, easeFactor: 2.5, masteryPercent: 50,
+      nextDueTimestamp: Date.now() - 1_000, lastReviewedAt: Date.now() - 2 * 86_400_000, relearning: false,
+    };
+  }, line.id);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await chooseToday(page, "openings", "15");
+  await page.locator("#today-start").click();
+  await expect(page.locator("#opening-select")).toHaveValue(line.id);
+  await expect(page.locator(".board-topline")).toContainText(`1 / ${line.moves.length}`);
+  await page.locator("#opening-move").fill(line.moves[1]);
+  await page.locator("#opening-move-form button").click();
+  await expect(page.locator(".board-topline")).toContainText(`3 / ${line.moves.length}`);
+  await page.locator("#opening-select").selectOption(blackLines[1].id);
+  await expect(page.locator(".board-topline")).toContainText(`1 / ${blackLines[1].moves.length}`);
+  await expect(page.locator(".coach-box")).toContainText(`Opponent played ${blackLines[1].moves[0]}`);
+});
+
 test.beforeEach(async ({ page }) => {
   const problems: string[] = [];
   runtimeProblems.set(page, problems);

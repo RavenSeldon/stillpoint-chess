@@ -97,11 +97,11 @@ const nav = [
   ["settings", "Data & Privacy", "⚙"],
 ] as const;
 const themeColors: Record<Theme, string> = {
-  indigo: "#050518",
+  indigo: "#000000",
   paper: "#f1f0ed",
   forest: "#101b18",
   ember: "#f6ead9",
-  cosmos: "#090a1b",
+  cosmos: "#081522",
 };
 
 type InstallPromptEvent = Event & {
@@ -548,6 +548,7 @@ export class App {
     }
     this.view = view;
     this.render();
+    if (view === "openings") this.autoplayOpening();
     $("main-content")?.classList.add("view-enter");
     const navigation = document.querySelector<HTMLElement>(".navigation nav");
     const activeTab = navigation?.querySelector<HTMLElement>(".nav-link.active");
@@ -665,6 +666,7 @@ export class App {
   private applyTheme() {
     const settings = this.state.settings;
     document.body.dataset.theme = settings.theme;
+    document.body.dataset.typography = settings.typography;
     document.body.dataset.textSize = settings.largeText ? "large" : "standard";
     document.body.dataset.motion = settings.reduceMotion ? "reduce" : "system";
     document.documentElement.lang = languageTags[settings.language];
@@ -676,7 +678,7 @@ export class App {
     const restoreSquare = activeElement?.dataset?.square || null;
     this.applyTheme();
     const active = nav.find((n) => n[0] === this.view);
-    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol" lang="zh" aria-hidden="true">道</div><div><div class="brand-title">STILLPOINT</div><div class="brand-subtitle">A CHESS PRACTICE</div></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span>${id === "course" ? esc(courseCopy[this.state.settings.language].nav) : label}</button>`).join("")}</nav><div class="nav-bottom"><div class="practice-line" lang="zh">如實 · 道 · 愛 · 不二</div><small><span lang="grc">ἀλήθεια</span> · Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
+    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol" lang="zh" aria-hidden="true">道</div><div><div class="brand-title">Stillpoint<span aria-hidden="true">.</span></div><div class="brand-subtitle">FIRST LIGHT</div></div><div class="brand-canon" aria-hidden="true"><span lang="sa-Latn">VĪRYA</span><span lang="zh">如實 · 愛 · 不二</span></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span><span class="nav-label">${id === "course" ? esc(courseCopy[this.state.settings.language].nav) : label}</span></button>`).join("")}</nav><div class="nav-bottom"><span class="canon-label" lang="sa-Latn">VĪRYA</span><div class="practice-line" lang="zh">如實 · 道 · 愛 · 不二</div><small><span lang="grc">ἀλήθεια</span> · Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
     document
       .querySelectorAll<HTMLButtonElement>("[data-view]")
       .forEach((b) =>
@@ -852,7 +854,7 @@ export class App {
     const progress = session && current ? practiceText(copy.progress, { current: session.currentIndex + 1, total: session.activities.length, duration: copy.durations[String(duration)] }) : "";
     return `<div class="workspace-heading"><div><span class="overline">${esc(copy.eyebrow)}</span><h1>${esc(copy.heading)}</h1><p>${esc(copy.intro)}</p></div><span class="current-mode">${esc(copy.privacy)} <span class="status-dot"></span></span></div>
       <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label><select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label><select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
-      <aside class="today-details" aria-labelledby="today-details-title"><h2 id="today-details-title">${esc(copy.glance)}</h2><div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>${esc(copy.weeklyActivities)}</span></div><div><b>${dueLines}</b><span>${esc(copy.dueOpeningLines)}</span></div></div><p>${esc(profile.recordedAttempts ? copy.evidenceDetail : copy.baselineDetail)}</p><div class="today-links"><button class="btn" type="button" data-view="play">${esc(copy.free)}</button><button class="btn" type="button" data-view="path">${esc(copy.path)}</button></div><p class="helper">${esc(copy.backupReminder)}</p></aside></div>`;
+      <aside class="today-details" aria-labelledby="today-details-title"><h2 id="today-details-title">${esc(copy.glance)}</h2><div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>${esc(copy.weeklyActivities)}</span></div><div><b>${dueLines}</b><span>${esc(copy.dueOpeningLines)}</span></div></div><p>${esc(profile.recordedAttempts ? copy.evidenceDetail : copy.baselineDetail)}</p><div class="today-links"><button class="btn" type="button" data-view="play">${esc(copy.free)}</button><button class="btn" type="button" data-view="path">${esc(copy.path)}</button></div><p class="helper">${esc(copy.backupReminder)}</p><div class="practice-emblem" aria-hidden="true"><svg viewBox="0 0 240 144" fill="none"><path class="emblem-grid" d="M72 24v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96M72 24h96M72 36h96M72 48h96M72 60h96M72 72h96M72 84h96M72 96h96M72 108h96M72 120h96"/><circle cx="120" cy="72" r="55"/><ellipse cx="120" cy="72" rx="92" ry="30" transform="rotate(-24 120 72)"/><path d="M120 60v24m-12-12h24"/><circle class="emblem-star" cx="120" cy="72" r="3"/><circle class="emblem-star" cx="197" cy="42" r="3"/><circle class="emblem-star" cx="65" cy="72" r="2"/></svg><span lang="grc">ἀλήθεια</span></div></aside></div>`;
   }
 
   private async updatePractice(operation: (state: SaveState) => SaveState, notice = "") {
@@ -1079,6 +1081,7 @@ export class App {
       this.playMode = "play";
     }
     this.switchView(candidate.destination);
+
   }
   private decisionEntry() {
     return this.decisionReview ? this.reviews.find((review) => review.ply === this.decisionReview!.reviewPly) || null : null;
@@ -1942,6 +1945,7 @@ export class App {
       this.openingFeedback = "";
       this.openingLastSan = "";
       this.render();
+      this.autoplayOpening();
     });
     this.bind("walk-mode", () => {
       this.openingMode = "walk";
@@ -2027,9 +2031,12 @@ export class App {
     const g = this.openingGame();
     if (g.turn === line.side) return;
     const rev = this.revision;
+    const index = this.openingIndex;
     setTimeout(() => {
       if (
         rev !== this.revision ||
+        this.openingId !== line.id ||
+        this.openingIndex !== index ||
         this.view !== "openings" ||
         this.openingMode !== "drill"
       )
@@ -3021,13 +3028,14 @@ export class App {
       ["ember", "Ember Study"],
       ["cosmos", "Cosmic Aletheia"],
     ] as const).map(([id, label]) => `<option value="${id}" ${s.settings.theme === id ? "selected" : ""}>${label}</option>`).join("");
+    const appearance = `<section class="panel appearance-panel" aria-labelledby="appearance-title"><span class="overline">APPEARANCE</span><h2 id="appearance-title">Make room for focus</h2><div class="palette-preview" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select">${themeOptions}</select></div><div class="field-row"><label for="typography-select">Reading type</label><select id="typography-select"><option value="fraunces" ${s.settings.typography === "fraunces" ? "selected" : ""}>Fraunces · Gentle</option><option value="mono" ${s.settings.typography === "mono" ? "selected" : ""}>Space Mono · Precise</option></select></div><p class="type-preview">Attention, one move at a time.</p><p class="helper">Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.</p></section>`;
     const panel = this.panel(
       "Your data stays here",
       `${summary}<p>No game, position, or learning signal is sent to an analysis service. Current results are stored in this browser’s IndexedDB; a temporary practice snapshot is kept in local storage for 10 minutes. Clearing browser storage or uninstalling may remove them; export a backup first.</p>
-   <div class="button-row">${btn("export-backup", "Export JSON backup", "primary")}<label for="import-backup" class="btn">Import backup</label><input id="import-backup" class="sr-only" type="file" accept="application/json,.json"></div><p class="helper">Imports are validated before they replace or merge with current data.</p><div class="section-rule"></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select">${themeOptions}</select></div>${this.languageControl("language-select")}${this.languagePreviewHtml()}<p class="helper" lang="${esc(languageTags[this.state.settings.language])}">${esc(scopeNotes[this.state.settings.language])}</p><label class="check-line"><input id="setting-coords" type="checkbox" ${s.settings.coords ? "checked" : ""}> Show board coordinates</label><label class="check-line"><input id="setting-guidance" type="checkbox" ${s.settings.guidance ? "checked" : ""}> Beginner guidance and plain-language move lessons</label><p class="helper">Turn guidance off to hide onboarding and extended explanations. Core controls, answers, engine reviews, and progress remain available.</p><label class="check-line"><input id="setting-large-text" type="checkbox" ${s.settings.largeText ? "checked" : ""}> Larger interface text</label><label class="check-line"><input id="setting-reduce-motion" type="checkbox" ${s.settings.reduceMotion ? "checked" : ""}> Reduce animations and smooth scrolling</label><div class="section-rule"></div>${btn("clear-data", "Clear all local progress", "danger")}<div class="section-rule"></div>${this.installHtml()}`,
+   <div class="button-row">${btn("export-backup", "Export JSON backup", "primary")}<label for="import-backup" class="btn">Import backup</label><input id="import-backup" class="sr-only" type="file" accept="application/json,.json"></div><p class="helper">Imports are validated before they replace or merge with current data.</p><div class="section-rule"></div>${this.languageControl("language-select")}${this.languagePreviewHtml()}<p class="helper" lang="${esc(languageTags[this.state.settings.language])}">${esc(scopeNotes[this.state.settings.language])}</p><label class="check-line"><input id="setting-coords" type="checkbox" ${s.settings.coords ? "checked" : ""}> Show board coordinates</label><label class="check-line"><input id="setting-guidance" type="checkbox" ${s.settings.guidance ? "checked" : ""}> Beginner guidance and plain-language move lessons</label><p class="helper">Turn guidance off to hide onboarding and extended explanations. Core controls, answers, engine reviews, and progress remain available.</p><label class="check-line"><input id="setting-large-text" type="checkbox" ${s.settings.largeText ? "checked" : ""}> Larger interface text</label><label class="check-line"><input id="setting-reduce-motion" type="checkbox" ${s.settings.reduceMotion ? "checked" : ""}> Reduce animations and smooth scrolling</label><div class="section-rule"></div>${btn("clear-data", "Clear all local progress", "danger")}<div class="section-rule"></div>${this.installHtml()}`,
       "PRIVACY BY DESIGN",
     );
-    return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${panel}<div class="panel"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
+    return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${appearance}<div class="settings-data">${panel}</div><div class="panel settings-status"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
   }
   private wireSettings() {
     this.bind("install-app", async () => {
@@ -3091,6 +3099,12 @@ export class App {
     this.onChange("theme-select", (v) => {
       if (!(themeIds as readonly string[]).includes(v)) return;
       this.state.settings.theme = v as Theme;
+      this.saveSoon();
+      this.applyTheme();
+    });
+    this.onChange("typography-select", (value) => {
+      if (value !== "fraunces" && value !== "mono") return;
+      this.state.settings.typography = value;
       this.saveSoon();
       this.applyTheme();
     });

@@ -174,15 +174,17 @@ test("guidance, lesson language, and reading preferences migrate and validate", 
   delete legacy.settings.language;
   delete legacy.settings.largeText;
   delete legacy.settings.reduceMotion;
+  delete legacy.settings.typography;
   const migrated = validateSave(legacy).settings;
   assert.equal(migrated.guidance, true);
   assert.equal(migrated.language, "en");
   assert.equal(migrated.largeText, false);
   assert.equal(migrated.reduceMotion, false);
+  assert.equal(migrated.typography, "fraunces");
 
   for (const language of ["zh", "fr", "nl"]) {
     const customized = freshState();
-    Object.assign(customized.settings, { guidance: false, language, largeText: true, reduceMotion: true });
+    Object.assign(customized.settings, { guidance: false, language, typography: "mono", largeText: true, reduceMotion: true });
     assert.deepEqual(validateSave(customized).settings, customized.settings);
   }
   for (const settings of [
@@ -190,6 +192,7 @@ test("guidance, lesson language, and reading preferences migrate and validate", 
     { language: "de" },
     { largeText: 1 },
     { reduceMotion: null },
+    { typography: "unknown" },
   ]) assert.throws(() => validateSave({ ...freshState(), settings: { ...freshState().settings, ...settings } }));
 });
 

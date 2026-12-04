@@ -13,7 +13,7 @@ The release evidence and exact commands are in `docs/RELEASE_FIRST_LIGHT.md`. Th
 - Separate competency evidence and legacy readiness displays; lesson and opening SRS identities remain isolated.
 - Today recommendations and bounded multi-activity sessions with goal/duration controls, recovery, skip, substitution and explicit ending.
 - Existing Play with local Stockfish, Opening Dojo, Visualization, Endgames, Master Games, Blunder Bank and Match memory.
-- Four lesson languages, four themes, keyboard/accessibility preferences, JSON backup/merge, local IndexedDB persistence and a complete offline asset cache.
+- Four lesson languages, five themes, locally bundled Fraunces and Space Mono reading options, keyboard/accessibility preferences, JSON backup/merge, local IndexedDB persistence and a complete offline asset cache.
 
 ## Known limitations
 
