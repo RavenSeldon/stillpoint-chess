@@ -150,7 +150,7 @@ test("new opening events do not duplicate aggregate SRS evidence", () => {
   assert.equal(scoreWith, scoreWithout);
 });
 
-test("four themes and legacy preferences migrate; learning history validates", () => {
+test("five themes and legacy preferences migrate; learning history validates", () => {
   for (const theme of themeIds) {
     const state = freshState();
     state.settings.theme = theme;

@@ -377,7 +377,7 @@ test("rapid duplicate finalization writes one final event and advances SRS once"
   expect(state.srs[`lesson:${selected.exerciseId}`].lastAttemptId).toBe(active.id);
 });
 
-test("four locales, narrow layout, larger text, reduced motion and four themes stay usable", async ({ page }) => {
+test("four locales, narrow layout, larger text, reduced motion and five themes stay usable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openCourse(page);
   await page.locator("#course-start").click();
@@ -397,7 +397,7 @@ test("four locales, narrow layout, larger text, reduced motion and four themes s
   await page.locator("#language-select").selectOption("en");
   await page.locator("#setting-large-text").check();
   await page.locator("#setting-reduce-motion").check();
-  for (const theme of ["indigo", "paper", "forest", "ember"] as const) {
+  for (const theme of ["indigo", "paper", "forest", "ember", "cosmos"] as const) {
     await page.locator("#theme-select").selectOption(theme);
     await page.locator('[data-view="course"]').click();
     await expect(page.locator("body")).toHaveAttribute("data-theme", theme);
@@ -465,6 +465,7 @@ test("the first instructional position can be completed by keyboard alone with v
   await page.keyboard.press("Enter");
   await tabUntilFocused(page, "#course-contrast");
   await page.keyboard.press("Enter");
+  await expect(page.locator("#course-task-title")).toBeFocused();
   await tabUntilFocused(page, "#course-apply");
   await page.keyboard.press("Enter");
   // Wait for the asynchronous durable transition and its intentional heading focus.

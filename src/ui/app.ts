@@ -18,6 +18,7 @@ import {
 import {
   LocalDatabase,
   freshState,
+  themeIds,
   mergeSaveStates,
   validateSave,
   type SaveState,
@@ -96,10 +97,11 @@ const nav = [
   ["settings", "Data & Privacy", "⚙"],
 ] as const;
 const themeColors: Record<Theme, string> = {
-  indigo: "#0c0d2b",
+  indigo: "#050518",
   paper: "#f1f0ed",
   forest: "#101b18",
   ember: "#f6ead9",
+  cosmos: "#090a1b",
 };
 
 type InstallPromptEvent = Event & {
@@ -674,7 +676,7 @@ export class App {
     const restoreSquare = activeElement?.dataset?.square || null;
     this.applyTheme();
     const active = nav.find((n) => n[0] === this.view);
-    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol">♔</div><div><div class="brand-title">STILLPOINT</div><div class="brand-subtitle">A CHESS PRACTICE</div></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span>${id === "course" ? esc(courseCopy[this.state.settings.language].nav) : label}</button>`).join("")}</nav><div class="nav-bottom"><div class="practice-line">道 · 愛 · 不二</div><small>Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
+    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol" lang="zh" aria-hidden="true">道</div><div><div class="brand-title">STILLPOINT</div><div class="brand-subtitle">A CHESS PRACTICE</div></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span>${id === "course" ? esc(courseCopy[this.state.settings.language].nav) : label}</button>`).join("")}</nav><div class="nav-bottom"><div class="practice-line" lang="zh">如實 · 道 · 愛 · 不二</div><small><span lang="grc">ἀλήθεια</span> · Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
     document
       .querySelectorAll<HTMLButtonElement>("[data-view]")
       .forEach((b) =>
@@ -3013,10 +3015,11 @@ export class App {
     const s = this.state;
     const summary = `<div class="metrics wide"><div><b>${s.games.length}</b><small>Saved games</small></div><div><b>${s.blunders.length}</b><small>Blunders</small></div><div><b>${openingSrsEntries(s.srs).length}</b><small>Trained lines</small></div></div>`;
     const themeOptions = ([
-      ["indigo", "Indigo Focus"],
+      ["indigo", "Neon Dao"],
       ["paper", "Lavender Paper"],
       ["forest", "Forest Quiet"],
       ["ember", "Ember Study"],
+      ["cosmos", "Cosmic Aletheia"],
     ] as const).map(([id, label]) => `<option value="${id}" ${s.settings.theme === id ? "selected" : ""}>${label}</option>`).join("");
     const panel = this.panel(
       "Your data stays here",
@@ -3024,7 +3027,7 @@ export class App {
    <div class="button-row">${btn("export-backup", "Export JSON backup", "primary")}<label for="import-backup" class="btn">Import backup</label><input id="import-backup" class="sr-only" type="file" accept="application/json,.json"></div><p class="helper">Imports are validated before they replace or merge with current data.</p><div class="section-rule"></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select">${themeOptions}</select></div>${this.languageControl("language-select")}${this.languagePreviewHtml()}<p class="helper" lang="${esc(languageTags[this.state.settings.language])}">${esc(scopeNotes[this.state.settings.language])}</p><label class="check-line"><input id="setting-coords" type="checkbox" ${s.settings.coords ? "checked" : ""}> Show board coordinates</label><label class="check-line"><input id="setting-guidance" type="checkbox" ${s.settings.guidance ? "checked" : ""}> Beginner guidance and plain-language move lessons</label><p class="helper">Turn guidance off to hide onboarding and extended explanations. Core controls, answers, engine reviews, and progress remain available.</p><label class="check-line"><input id="setting-large-text" type="checkbox" ${s.settings.largeText ? "checked" : ""}> Larger interface text</label><label class="check-line"><input id="setting-reduce-motion" type="checkbox" ${s.settings.reduceMotion ? "checked" : ""}> Reduce animations and smooth scrolling</label><div class="section-rule"></div>${btn("clear-data", "Clear all local progress", "danger")}<div class="section-rule"></div>${this.installHtml()}`,
       "PRIVACY BY DESIGN",
     );
-    return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${panel}<div class="panel"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, four colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
+    return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${panel}<div class="panel"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
   }
   private wireSettings() {
     this.bind("install-app", async () => {
@@ -3086,7 +3089,7 @@ export class App {
         }
       };
     this.onChange("theme-select", (v) => {
-      if (!["indigo", "paper", "forest", "ember"].includes(v)) return;
+      if (!(themeIds as readonly string[]).includes(v)) return;
       this.state.settings.theme = v as Theme;
       this.saveSoon();
       this.applyTheme();

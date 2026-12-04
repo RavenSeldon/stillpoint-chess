@@ -134,30 +134,34 @@ test("learning path records distinct practice attempts and opens a recommendatio
   expect(errors).toEqual([]);
 });
 
-test("all four colour themes are distinct and persist after reload", async ({ page }) => {
+test("all five colour themes are distinct and persist after reload", async ({ page }) => {
   await openPlay(page);
+  await expect(page.locator(".brand-symbol")).toHaveText("道");
+  await expect(page.locator(".practice-line")).toHaveText("如實 · 道 · 愛 · 不二");
+  expect(await page.evaluate(() => document.fonts.check('16px "Space Mono"'))).toBe(true);
   await page.getByRole("button", { name: "Data & Privacy" }).click();
   const select = page.locator("#theme-select");
-  await expect(select.locator("option")).toHaveCount(4);
+  await expect(select.locator("option")).toHaveCount(5);
   const backgrounds = new Set<string>();
   const expected = {
-    indigo: "rgb(12, 13, 43)",
+    indigo: "rgb(5, 5, 24)",
     paper: "rgb(241, 240, 237)",
     forest: "rgb(16, 27, 24)",
     ember: "rgb(246, 234, 217)",
+    cosmos: "rgb(9, 10, 27)",
   };
-  for (const theme of ["indigo", "paper", "forest", "ember"] as const) {
+  for (const theme of ["indigo", "paper", "forest", "ember", "cosmos"] as const) {
     await select.selectOption(theme);
     await expect(page.locator("body")).toHaveAttribute("data-theme", theme);
     await expect(select).toHaveValue(theme);
     await expect(page.locator("body")).toHaveCSS("background-color", expected[theme]);
     backgrounds.add(expected[theme]);
   }
-  expect(backgrounds.size).toBe(4);
+  expect(backgrounds.size).toBe(5);
   await page.reload();
   await page.getByRole("button", { name: "Data & Privacy" }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-theme", "ember");
-  await expect(page.locator("#theme-select")).toHaveValue("ember");
+  await expect(page.locator("body")).toHaveAttribute("data-theme", "cosmos");
+  await expect(page.locator("#theme-select")).toHaveValue("cosmos");
   await page.locator("#theme-select").selectOption("indigo");
 });
 

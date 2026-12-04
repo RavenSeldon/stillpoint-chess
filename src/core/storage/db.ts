@@ -21,7 +21,7 @@ import { positionIdentity, type ExposureSource, type PositionExposure } from "..
 import { tacticPatterns, type TacticPattern } from "../learning/patterns.js";
 import { MAX_MATCH_MEMORIES, validateMatchMemories, type MatchMemory } from "../coach/review.js";
 
-export const themeIds = ["indigo", "paper", "forest", "ember"] as const;
+export const themeIds = ["indigo", "paper", "forest", "ember", "cosmos"] as const;
 export type Theme = typeof themeIds[number];
 export const learningAreas = ["play", "openings", "tactics", "visualization", "calculation", "endgames", "study"] as const;
 export type LearningArea = typeof learningAreas[number];
