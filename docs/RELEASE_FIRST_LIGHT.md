@@ -75,7 +75,7 @@ The finishing release retains the First Light chess and learning scope while ref
 - `如實 · 道 · 愛 · 不二`, `道`, `ἀλήθεια` and `VĪRYA` remain restrained identity details.
 - Responsive controls and translated labels are covered at 320, 390, 1024 and 1440 px in the browser suite; a separate production inspection covered all destinations at 375, 768, 1024 and 1440 px.
 - Black-opening recommendations and line changes now autoplay the opponent's first move, with stale-timer cancellation. The regression passes in Chromium and WebKit.
-- The clean build contains 74 precached assets at cache `6d6927adff17`; final results are 186/186 unit tests and 168/168 browser tests.
+- The deployed build contains 74 precached assets at cache `2a2d5f3871dd`; final results are 186/186 unit tests and 168/168 browser tests.
 - The real old-version upgrade passes, including explicit legacy-to-Fraunces migration, backup round trips, cache replacement and offline reload.
 
 The curriculum freeze remains intact. This addendum does not claim new educational efficacy, physical-device certification or a complete accessibility audit.

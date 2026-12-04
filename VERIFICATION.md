@@ -13,7 +13,7 @@ This finishing pass preserves the established chess, curriculum and evidence con
 | Static HTTP smoke | PASS at `/sample-repository/`; Stockfish WASM and manifest icons served |
 | Chromium + WebKit regression | **168/168 passed** (84 per browser) |
 | Focused course + responsive-copy gate | **42/42 passed** after the lesson-selector layout correction |
-| Offline package | **74 precached assets** from the clean build; cache `6d6927adff17` |
+| Offline package | **74 precached assets**; deployed cache `2a2d5f3871dd` |
 | Real old-version upgrade | PASS — legacy settings/data, old export, old-backup merge, new export/overwrite, cache activation and offline reload |
 | Production navigation and layout | PASS — all 10 destinations at 375, 768, 1024 and 1440 px; no page-level horizontal overflow |
 | Fresh visual inspection | PASS — Today, Lessons, Settings and Play inspected in settled desktop/mobile frames across Neon Dao and Cosmic Aletheia |
