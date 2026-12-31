@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { boot } from "./server.helpers.js";
+import { Bot, Client, jar, post, until } from "../scripts/bots.js";
+
+test("eight players, kill -9 in the middle, two sessions, one champion, nothing leaked", { timeout: 100_000 }, async () => {
+  const env = { ARENA_SPEED: "150" }; let s = await boot(env);
+  const bots = [];
+  for (let i = 0; i < 9; i++) bots.push(await Bot.join(s.base, `Bot ${i + 1}`, { headers: { "x-forwarded-for": `10.0.0.${i}` } }));
+  const watch = new Client(s.base, "watch"); watch.keep = true;
+  const desk = new Client(s.base, "desk", jar(await post(s.base, "/api/staff", { key: "host-key" }))); desk.keep = true;
+  await until(() => desk.view?.people.filter((p) => p.ready).length === 9, 5000, "nine ready");
+  assert.equal((await desk.send({ type: "draw", phrase: "tea" })).ok, true);
+  await until(() => desk.view.desk.some((m) => m.game.status === "running"), 8000, "play to start");
+  await new Promise((r) => setTimeout(r, 150));
+  const before = bots.flatMap((b) => [...b.acked]);
+  assert.ok(before.length > 5, "moves were being played");
+  await s.stop("SIGKILL");
+  s = await boot(env, s.dir, s.port);
+  const db = new DatabaseSync(join(s.dir, "arena.sqlite"), { readOnly: true });
+  const stored = () => JSON.parse(db.prepare("SELECT state FROM arena WHERE current = 1").get().state);
+  const after = stored();
+  for (const [key, uci] of before) { const [g, ply] = key.split(":"); assert.equal(after.games[g].moves[ply], uci, `acknowledged move ${key} survived`); }
+  assert.ok(Object.values(after.games).some((g) => g.hold?.reason === "service"));
+  await until(() => desk.view?.phase === "intermission", 45_000, "the session break");
+  assert.equal(desk.view.wave, 3); assert.equal(desk.view.survivors, 4);
+  await desk.send({ type: "session" });
+  await until(() => watch.view.phase === "finished", 45_000, "the end");
+  assert.ok(watch.view.champion);
+  const end = stored();
+  assert.equal(Object.values(end.seats).filter((x) => x.status === "out").length, 7);
+  const seen = watch.raw.join("\n");
+  for (const word of ['"moves"', '"clock"', '"present"', '"hold"', '"outcome"', '"calls"']) assert.ok(!seen.includes(word), `spectators never receive ${word}`);
+  assert.ok(!desk.raw.join("\n").includes('"moves":['), "the host desk never receives moves");
+  const log = db.prepare("SELECT type, COUNT(*) n FROM log GROUP BY type").all();
+  console.log("   ", Object.fromEntries(log.map((x) => [x.type, x.n])));
+  db.close(); for (const c of [...bots, watch, desk]) c.close(); await s.stop();
+});

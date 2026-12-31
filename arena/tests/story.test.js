@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { exhibition } from "../demo/roster.js";
+import { recap } from "../core/recap.js";
+import { secondWave, waveLine } from "../core/story.js";
+import { ThreadBallot } from "../server/thread-ballot.js";
+
+const frames=exhibition();
+const event=(wave=1)=>({id:"night",config:{size:100},wave,phase:"running",draw:{order:frames[0].seats.map(s=>s.id)}});
+test("one room choice per identity, with a stable tie break and no voter or alias in the output",()=>{
+  const b=new ThreadBallot(),s=event();
+  b.sync(s,123);
+  const {round}=b.view(s);
+  for (const slot of [0,1.25,101,"2",null])assert.equal(b.enter(s,"visitor",slot,round),false);
+  assert.equal(b.enter(s,"visitor",3,"stale"),false);
+  assert.ok(b.fromChat(s,"chat:alice",3));
+  assert.ok(b.enter(s,"visitor",1,round));
+  assert.equal(b.view(s).slot,1);
+  assert.ok(b.enter(s,"visitor",3,round));
+  assert.ok(b.enter(s,"visitor",3,round));
+  assert.equal(b.view(s).total,2);
+  assert.deepEqual(b.view(s,true).leaders,[[3,2]]);
+  assert.doesNotMatch(JSON.stringify(b.view(s)),/visitor|chat:|leaders|alice/);
+  assert.ok(b.forget(s,"visitor"));
+  assert.equal(b.view(s).count,1);
+  s.phase="intermission";
+  assert.equal(b.fromChat(s,"other",5),false);
+});
+test("opening nomination survives wave one, freezes for the reveal and does not bleed into a new event",()=>{
+  const b=new ThreadBallot(),s=event();
+  b.sync(s,123);
+  const {round}=b.view(s);
+  b.fromChat(s,"fan",3);
+  s.wave=2;
+  s.recap=recap(frames[0]);
+  b.sync(s,456);
+  assert.equal(b.since,123);
+  assert.equal(b.view(s).round,round);
+  assert.equal(secondWave({...frames[0],thread:b.view(s)},s.recap),null);
+  s.wave=3;
+  s.recap=recap(frames[1]);
+  b.sync(s,789);
+  assert.equal(b.since,789);
+  assert.notEqual(b.view(s).round,round);
+  assert.equal(b.view(s).total,0);
+  assert.equal(b.enter(s,"fan",5,round),false);
+  b.fromChat(s,"fan",12);
+  const v={...frames[1],thread:b.view(s),recap:s.recap};
+  assert.equal(secondWave(v).slot,3);
+  assert.equal(secondWave(v).carry,1);
+  assert.match(waveLine(v,s.recap),/25 players won.+Seat 03.+seat 01/);
+  assert.doesNotMatch(waveLine(v,s.recap),/Midas|Raja/);
+  assert.equal(secondWave({...v,featuredSlot:1}).survived,true);
+  const next=event(); next.id="other";
+  b.sync(next,1000);
+  assert.equal(b.view(next).released,null);
+  assert.equal(b.view(next).slot,0);
+});
+test("a restart reopens only current selections and never accepts stale choices",()=>{
+  const old=new ThreadBallot(),b=new ThreadBallot(),s=event(2);
+  old.sync(s);
+  b.sync(s,654,true);
+  assert.ok(b.view(s).reopened);
+  assert.equal(b.enter(s,"v",42,old.view(s).round),false);
+  s.wave=3; b.sync(s);
+  assert.equal(b.view(s).reopened,false);
+  const small=event(); small.config.size=8;
+  b.sync(small); assert.equal(b.view(small),null);
+});
+test("bounded tally still accepts a change or a deletion at capacity",()=>{
+  const s=event(),b=new ThreadBallot();
+  b.sync(s);
+  for(let i=1;i<=20000;i++)assert.ok(b.fromChat(s,String(i),i%100+1));
+  assert.equal(b.fromChat(s,"extra",1),false);
+  assert.ok(b.fromChat(s,"1",27));
+  assert.equal(b.view(s).slot,27);
+  b.forget(s,"5");
+  assert.ok(b.fromChat(s,"extra",1));
+});
+test("use actual last-heart winners and distinguish an unplayed pass from two played losses",()=>{
+  for (const [size,winners] of [[100,25],[128,32]]){
+    const v=exhibition(size)[1];
+    const r=recap(v);
+    assert.equal(secondWave(v,r).seats.length,winners);
+    assert.equal(secondWave(v,{...r,survivors:[]}),null);
+    assert.equal(secondWave(v,{...r,wave:3}),null);
+    const leg=v.bracket.find(m=>m.wave===2&&m.winner==="seat1");
+    leg.note="Advanced";
+    const end=secondWave({...v,featuredSlot:3},recap(v));
+    assert.equal(end.carry,null);
+    assert.equal(end.legs[1].result,"Closed");
+    assert.equal(end.seats.length,winners-1);
+  }
+});

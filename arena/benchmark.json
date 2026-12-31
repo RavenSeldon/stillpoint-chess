@@ -1,0 +1,118 @@
+{
+  "test": "Local synthetic clients, synchronized 33-ply Opera Game then short mates, first-wave web poll, forced final reset",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v23.6.1",
+    "speed": 60
+  },
+  "limits": "Loopback only. No browser rendering, real Twitch, long games, WAN delays or TLS proxy.",
+  "players": 100,
+  "spectators": 100,
+  "hosts": 1,
+  "peakSimultaneousBoards": 50,
+  "elapsedSeconds": 42.8,
+  "matches": 199,
+  "champions": 1,
+  "poll": [
+    25,
+    25,
+    25,
+    25
+  ],
+  "threadNominations": 100,
+  "audienceFramesChecked": 3100,
+  "stageOnlyFrames": 200,
+  "audienceViewBytes": 120012106,
+  "unexpectedDisconnects": 0,
+  "allMovesMatchedDatabase": true,
+  "spectatorPrivateFieldsDetected": false,
+  "firstWaveMoveAckMs": {
+    "n": 1650,
+    "p50": 23.3,
+    "p95": 77.3,
+    "p99": 181.8,
+    "max": 263.5
+  },
+  "allMoveAckMs": {
+    "n": 2693,
+    "p50": 14.6,
+    "p95": 69.3,
+    "p99": 127,
+    "max": 263.5
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "boards": 50,
+      "pliesPerBoard": 33,
+      "playMs": 2534.9
+    },
+    {
+      "wave": 2,
+      "boards": 50,
+      "pliesPerBoard": 7,
+      "playMs": 301.8
+    },
+    {
+      "wave": 3,
+      "boards": 37,
+      "pliesPerBoard": 7,
+      "playMs": 259.5
+    },
+    {
+      "wave": 4,
+      "boards": 24,
+      "pliesPerBoard": 7,
+      "playMs": 231.1
+    },
+    {
+      "wave": 5,
+      "boards": 15,
+      "pliesPerBoard": 7,
+      "playMs": 178.9
+    },
+    {
+      "wave": 6,
+      "boards": 10,
+      "pliesPerBoard": 7,
+      "playMs": 159.2
+    },
+    {
+      "wave": 7,
+      "boards": 6,
+      "pliesPerBoard": 7,
+      "playMs": 145.3
+    },
+    {
+      "wave": 8,
+      "boards": 3,
+      "pliesPerBoard": 7,
+      "playMs": 121
+    },
+    {
+      "wave": 9,
+      "boards": 1,
+      "pliesPerBoard": 7,
+      "playMs": 104.3
+    },
+    {
+      "wave": 10,
+      "boards": 1,
+      "pliesPerBoard": 7,
+      "playMs": 117.4
+    },
+    {
+      "wave": 11,
+      "boards": 1,
+      "pliesPerBoard": 7,
+      "playMs": 110.4
+    },
+    {
+      "wave": 12,
+      "boards": 1,
+      "pliesPerBoard": 7,
+      "playMs": 112.5
+    }
+  ]
+}

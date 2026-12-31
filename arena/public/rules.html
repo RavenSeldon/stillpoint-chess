@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player rules, Stillpoint Arena</title>
+<link rel="icon" href="./icon.svg">
+<script src="./js/first-paint.js"></script>
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./arena.css">
+<script type="importmap">{"imports":{"chess.js":"/vendor/chess.js"}}</script>
+</head>
+<body>
+<header class="wrap top"><b><a href="./">Stillpoint Arena</a></b><a href="./">The room</a><a href="./play">My seat</a><a href="./practice">Try the controls</a><a href="./rules" aria-current="page">Rules</a></header>
+<main class="wrap">
+<h1>Player rules</h1>
+<p id="rule-seats">Four, eight, 100 or 128 seats, two hearts each. Lose a match and you lose a heart. Lose both and your run ends. The last player with a heart wins.</p>
+<p>Pick an event name. You can join from the web without Twitch. Entering puts your name in the lobby. Press <strong>I'm ready</strong> to take part in the draw. If there are more ready players than seats, the draw decides who plays. Entry order gives no advantage.</p>
+<p id="rule-field"></p>
+<p>The unbeaten finalist still has both hearts. Beat them once and you earn a rematch, with one heart each. The winner of that match takes the title. If everyone except the player resting in the first wave leaves, there is no champion.</p>
+<p id="rule-break"></p>
+<h2>Your games</h2>
+<ul>
+<li>You each get five minutes and gain three seconds per move.</li>
+<li>If the game is drawn, you play one decider <span id="rule-colours">with the same colours</span>. White gets five minutes and Black gets four, and you both gain two seconds per move. White has to win. A draw sends Black through.</li>
+<li>The game is drawn automatically when a position occurs for the third time, or after fifty moves without a capture or pawn move. Checkmate always counts first.</li>
+<li>There are no draw offers, takebacks or premoves. If a position can't be won by either side, message the arbiter.</li>
+</ul>
+<h2>If time runs out</h2>
+<p>This is our own house rule. It isn't FIDE's rule. If your clock runs out you lose, unless your opponent has only a king, a king and one knight, or a king and bishops that all stand on one square colour. Then it's a draw.</p>
+<div class="past" id="examples"></div>
+<h2>Between games</h2>
+<ul>
+<li>The normal gap is three minutes, including the minute for reviewing results between waves. Check My seat for your next start time.</li>
+<li>If you haven't checked in when the time comes, we wait one more minute automatically. After that, if your opponent checked in, you lose one heart and can return if you still have one. If both players miss the check-in, both leave the event.</li>
+<li>Once per event you can take a three-minute breather before a game. No reason needed, and we don't say who took it. When only one match is left in a wave, your opponent may guess.</li>
+<li>If a result is wrong, you have a minute after the wave closes to question it. The next wave waits for the answer.</li>
+</ul>
+<h2>Leaving</h2>
+<p>You can leave at any time and nobody is told why. Your opponent keeps their result. If you lose your connection, your clock keeps running and you can come back. If Arena itself fails, both clocks stop.</p>
+<h2>Fair play</h2>
+<p>No engines, books, advice or audience help. Don't stream your own board, and don't watch the event stream while you play. Arena can't see a second device. If you suspect outside help, tell the arbiter privately. No result changes on suspicion alone. It changes only on an admission or direct evidence, reviewed by someone who isn't playing.</p>
+<h2>What people can see</h2>
+<p>Everyone sees your event name, the pairings, hearts and final results. Nobody watching can see a live board. In a wave of four or more games in a large event, the room can see how many have been played, but not which. The host can show a position from your finished game only if you and your opponent both agree. Anyone can record a stream, so a shown position can't be fully taken back.</p>
+<p>Entry is free and nothing you pay for can help you stay in. <span id="rule-age">The pilot is for players aged 18 or over.</span></p>
+<h2 id="room">Room card</h2>
+<p>For The Hundred and 128 seats, tie a Red Thread to a number to follow it privately on your device. If that player loses twice, you can carry it to the opponent who beat them. A separate nomination on the web or <code>!thread 42</code> in chat suggests a story for the stream. Chat messages are public. Neither nominations nor Encore votes change the games.</p>
+<ul>
+<li>Lurking counts as being here. You never have to talk, use a camera or explain yourself.</li>
+<li>Say what you mean, and take others at their word. Tone tags such as /j and /gen are welcome, and so is asking.</li>
+<li>Info-dumps are welcome. So is saying "not right now".</li>
+<li>Ask before giving advice. No comments about someone's speed, voice, spelling or mistakes.</li>
+<li>Don't ask anyone for a diagnosis, and don't guess at one.</li>
+<li>No slurs, sexual comments, threats or pile-ons. Hosts remove those without debate.</li>
+<li>If something feels wrong, tell a moderator privately. You don't need proof to ask for help.</li>
+</ul>
+</main>
+<script type="module" src="./js/rules.js"></script>
+</body>
+</html>

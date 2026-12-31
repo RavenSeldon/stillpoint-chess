@@ -4,6 +4,10 @@ Stillpoint is a private, local-first chess training web app for desktop and mobi
 
 **Current status: verified local-first learning release on Chromium and WebKit.** The current phase strengthens learning evidence, competency progression, and Blunder Bank repair without claiming that every advanced item in `REFINED_BUILD_PROMPT.md` is complete. See [Scope and limitations](#scope-and-limitations).
 
+## Multiplayer playtest
+
+[The Hundred](arena/README.md) runs as a separate tournament server with its own install, origin, data directory and [live playtest guide](arena/PLAYTEST.md). First Light works offline without it. You can bring a completed game into Play by copying its PGN.
+
 ## Run locally
 
 Requirements: Node.js 20 or later and npm. All build dependencies are pinned in `package-lock.json`; no global TypeScript installation is needed.

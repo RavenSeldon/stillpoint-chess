@@ -1,0 +1,37 @@
+{
+  "name": "stillpoint-arena",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Last Board Standing: a quiet, two-heart chess tournament with an optional Twitch layer.",
+  "license": "GPL-3.0-or-later",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "check:room": "node scripts/check-room.js",
+    "test:isolation": "node scripts/check-solo.js",
+    "desk": "node scripts/desk.js",
+    "playtest": "node scripts/playtest.js",
+    "pilot": "ARENA_ENTRY=invite ARENA_PILOT=1 ARENA_SIZE=100 ARENA_NAME='The Hundred' npm start",
+    "hundred": "BIND=127.0.0.1 ARENA_SIZE=100 ARENA_NAME='The Hundred' npm start",
+    "rehearse:100": "node scripts/rehearse.js --size 100 --bots 99 --speed 3",
+    "test:load": "node scripts/load-hundred.js",
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "rehearse": "node scripts/rehearse.js",
+    "twitch:login": "node scripts/twitch-login.js",
+    "test": "node --test tests/*.test.js",
+    "test:thread": "npm run portable && node tests/red-show.mjs",
+    "test:audience": "node tests/audience.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "portable": "npm run demo && node scripts/portable.js",
+    "demo": "node scripts/build-demo.js"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

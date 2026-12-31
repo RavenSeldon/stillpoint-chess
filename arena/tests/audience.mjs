@@ -1,0 +1,107 @@
+/** Runs entirely against its own invitation-only pilot on loopback. */
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { rmSync } from "node:fs";
+import { boot } from "./server.helpers.js";
+import { Bot, Client, jar, post, until } from "../scripts/bots.js";
+
+const service = await boot({ ARENA_SIZE:"100", ARENA_ENTRY:"invite", ARENA_PILOT:"1", ARENA_SPEED:"1", ARENA_NAME:"The Hundred" });
+const { base } = service;
+const peers = [], errors = [];
+let browser;
+try {
+  browser = await chromium.launch(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:"chrome" });
+  const page = async (path,width,height) => {
+    const p = await browser.newPage({ viewport:{width,height} });
+    p.setDefaultTimeout(8000);
+    p.on("pageerror", e => errors.push(e.message));
+    await p.goto(base+path);
+    return p;
+  };
+  const room = await page("/",390,844), obs = await page("/overlay",1920,1080);
+  const shot = (p,file) => process.env.SHOTS && p.screenshot({path:process.env.SHOTS+"/"+file+".png"});
+  await room.waitForSelector("#code[required]");
+  assert.equal(await room.isVisible("#break-studies"),false);
+  const host = new Client(base,"desk",jar(await post(base,"/api/staff",{key:"host-key"})));
+  peers.push(host);
+  await until(() => host.view);
+  const { codes } = await host.send({ type:"invites", count:101 });
+  const released = await page("/",390,844);
+  await released.fill("#alias","Leaving Early");
+  await released.fill("#code",codes.pop());
+  await released.check("#adult");
+  await released.check("#agree");
+  await released.click("#entry button.primary");
+  await released.getByRole("button",{name:"Give up seat"}).click();
+  await released.locator("dialog button.danger").click();
+  await released.waitForSelector("text=Your seat has been released");
+  await released.close();
+  for (let n=0;n<100;n++) {
+    const b = await Bot.join(base,"Guest "+(n+1),{ code:codes[n], idle:true });
+    peers.push(b);
+  }
+  await until(() => peers.every(p => p.view));
+  await Promise.all(peers.slice(1).map(p => p.send({type:"ready"})));
+  await until(() => host.view.people.filter(p=>p.ready).length===100);
+  await room.waitForSelector("text=/100 entered .*100 ready/");
+  assert.ok((await room.locator("#entry").boundingBox()).width>320,"use full width at entry");
+  await shot(room,"hundred-phone-entry");
+  peers[1].close();
+  await until(() => host.view.connectedSeats.length===99);
+  const other = new Client(base,"player",peers[1].cookie);
+  peers.push(other);
+  await until(() => host.view.connectedSeats.length===100);
+  assert.ok((await host.send({type:"draw",phrase:"sea otter"})).ok);
+  await room.waitForSelector("#break-studies input");
+  await obs.waitForSelector(".hf-focus");
+  assert.equal(await obs.locator(".on-air").count(),2);
+  assert.equal(await obs.locator(".hf-airgrid i").count(),100);
+  assert.doesNotMatch(await obs.innerText("body"),/Guest|!seat/);
+  assert.ok(await obs.locator(".hf-airgrid i").evaluateAll(tiles=>tiles.every(tile =>
+    getComputedStyle(tile).color !== getComputedStyle(tile).backgroundColor && tile.textContent.trim())), "number must be visible on every active seat");
+  await shot(obs,"hundred-overlay");
+  await shot(room,"hundred-phone-live");
+  assert.ok(await obs.evaluate(()=>document.querySelector("#roll").getBoundingClientRect().bottom<=innerHeight),"OBS crop");
+  assert.ok(await room.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"phone width");
+  await room.fill("#break-studies input","Rg1#");
+  await room.press("#break-studies input","Enter");
+  await room.waitForSelector("#break-studies .answer:has-text('Rg1#')");
+  const poll = { type:"stage", mode:"vote", options:["study:a","study:b"] };
+  assert.ok((await host.send(poll)).ok);
+  await room.waitForSelector("#vote-1");
+  assert.equal(await room.isVisible("#break-studies"),false);
+  await room.click("#vote-1");
+  await room.waitForSelector("#vote-1[aria-pressed=true]");
+  await obs.waitForSelector("text=1 vote");
+  assert.doesNotMatch(await obs.innerText("#stage"),/In chat/);
+  await host.send({type:"stage",mode:"bracket"});
+  await room.waitForSelector("#break-studies .answer:has-text('Rg1#')");
+  await room.fill(".hf-search input","42");
+  await room.click(".hf-grid button[aria-label^='42 ']");
+  assert.match(await room.innerText(".hf-card"),/Seat 42/i);
+  await room.reload();
+  await room.waitForSelector(".hf-card");
+  assert.match(await room.innerText(".hf-card"),/Seat 42/i);
+  await room.click(".rt-tie");
+  assert.equal(host.view.thread.total,0,"Following privately cannot nominate a seat");
+  await room.click(".sh-ballot button:not(.sh-room-pick)");
+  await room.waitForSelector(".sh-ballot :text('Seat 42 nominated.')");
+  await obs.waitForSelector(".hf-focus :text('Room pick · Seat 42')");
+  assert.equal(await obs.locator("[data-slot='42'].on-air").count(),1);
+  assert.equal(await room.locator(".sh-ballot strong").innerText(),"Room pick · 42 (1 of 1)");
+  const desk=await page("/host#host-key",1240,940);
+  await desk.fill("#pin-slot","3");
+  await desk.click(".desk-thread :text('Pin seat')");
+  await obs.waitForSelector(".hf-focus :text('Host pick · Seat 03')");
+  await desk.click(".desk-thread :text('Automatic')");
+  await obs.waitForSelector(".hf-focus :text('Room pick · Seat 42')");
+  await room.reload();
+  await room.waitForSelector(".rt-release");
+  assert.deepEqual(errors,[]);
+  console.log("100 invited seats, presence, 390px room, private puzzle, stage vote, 1080p overlay, private follow, nomination and host pin passed.");
+} finally {
+  for(const p of peers) p.close();
+  await browser?.close();
+  await service.stop();
+  rmSync(service.dir,{recursive:true,force:true});
+}

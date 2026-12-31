@@ -1,0 +1,11 @@
+.puzzle-break { container-type: inline-size; margin-block: 1.25rem; }
+.puzzle-break .problem { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+.puzzle-break .arrows .plain { width: 44px; min-height: 44px; }
+.puzzle-break form:not([hidden]) { display: flex; gap: 8px; }
+.puzzle-break input { min-width: 0; }
+.puzzle-break .answer { min-height: 3.1em; }
+.puzzle-break .fine { margin: .3rem 0 0; }
+@container (max-width: 640px) {
+  .puzzle-break .problem { grid-template-columns: 1fr; gap: 1rem; }
+  .puzzle-break .board-box { max-width: 360px; justify-self: center; }
+}

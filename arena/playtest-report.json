@@ -1,0 +1,45 @@
+{
+  "result": "pass",
+  "kind": "Disposable loopback rehearsal with synthetic clients",
+  "node": "v23.6.1",
+  "speed": 15,
+  "players": 100,
+  "invitationAddresses": 1,
+  "reusedInviteRefused": true,
+  "spectators": 9,
+  "staff": 2,
+  "openingBoards": 50,
+  "lateCheckInRecovered": true,
+  "reconnectedSeats": 1,
+  "duplicateMoveIgnored": true,
+  "activeBoardContinuedDuringAppeal": true,
+  "upheldAppeals": 1,
+  "hostInspectionDenied": true,
+  "study": "The long way across",
+  "votes": [
+    3,
+    6
+  ],
+  "hiddenIdeasRevealed": 4,
+  "audienceFramesChecked": 206,
+  "stageUpdates": 88,
+  "monitoredPrivateFieldsDetected": false,
+  "sealedResults": 100,
+  "nextWaveBoards": 50,
+  "progressUpdates": 24,
+  "threadUpdates": 8,
+  "threadNominations": 9,
+  "lastHeartWinners": 25,
+  "waveTwoRemaining": 75,
+  "encoreVotes": [
+    3,
+    6
+  ],
+  "encoreWithdrawal": true,
+  "nextWaveHearts": {
+    "one": 50,
+    "two": 50
+  },
+  "unexpectedDisconnects": 0,
+  "limits": "Accelerated, scripted chess and web voting. No live Twitch, WAN, browser rendering or human participants."
+}

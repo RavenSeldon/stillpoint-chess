@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stillpoint Arena</title>
+<link rel="icon" href="./icon.svg">
+<script src="./js/first-paint.js"></script>
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./arena.css">
+<link rel="stylesheet" href="./field.css">
+<link rel="stylesheet" href="./payoff.css">
+<link rel="stylesheet" href="./thread.css">
+<link rel="stylesheet" href="./break.css">
+<link rel="stylesheet" href="./path.css">
+<script type="importmap">{"imports":{"chess.js":"/vendor/chess.js"}}</script>
+</head>
+<body class="edition">
+<header class="mast"><div class="wrap"><a class="brand" href="./">Stillpoint <span>Arena</span></a><nav aria-label="Arena"><a href="./" aria-current="page">Lobby</a><a href="#bracket">Bracket</a><a href="./play">My seat</a><a href="./practice">Practice</a><a href="./rules">Rules</a></nav><div class="gear"><span class="tag" id="connection">Connecting</span><button type="button" id="open-comfort" aria-label="Colours and comfort"></button></div></div></header>
+<main class="wrap">
+<section class="bill" id="poster"><div class="eyebrow"><span></span>Chess battle royale</div><h1 id="name">Last Board<br><em>Standing</em></h1>
+<div class="specs" id="specs"></div><div class="actions"><a href="#entry" class="primary" id="enlist">Enter arena</a><a href="./practice">Try the controls</a></div></section>
+<div class="titleline live-title"><h2 id="headline"></h2><span class="kicker" id="total"></span></div>
+<section id="stage" class="panel" hidden aria-label="Shared position"></section>
+<div class="split live-grid" id="beside"><section id="entry" class="panel"></section><div><section id="puzzle"></section><div id="ring"></div><p id="roll" class="roll"></p></div></div>
+<section id="break-studies" hidden></section>
+<section id="bracket"></section>
+<details id="draw"><summary>Check the draw</summary><div id="drawbody"></div></details>
+<div id="comfort"></div>
+<footer><p class="quiet">You can watch without an account and without saying anything. Live boards are never shown here. <a href="./LICENSE">Free software, GPL 3.0 or later</a>. New to chess, or want a quiet place to practise? <a href="https://ravenseldon.github.io/stillpoint-chess/" target="_blank" rel="noreferrer">Open Stillpoint</a>. Piece artwork by Colin M.L. Burnett.</p><p class="fine">Stillpoint by Ben Amuwo · BEN.MD. Arena with Vīrya, ROOK and BARACUS.</p></footer>
+</main>
+<script type="module" src="./js/watch.js"></script>
+</body>
+</html>

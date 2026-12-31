@@ -1,0 +1,81 @@
+/* Private production desk. Keep navigation and critical counts accessible
+   even when a wave contains more boards than fit on the screen. */
+.top b span {color:var(--gold)}
+.top {border-bottom:1px solid var(--line)}
+#desk {padding-bottom:60px;overflow-wrap:anywhere}
+#desk h1 {font-size:clamp(1.65rem,3.8vw,2.7rem);margin:6px 0 0}
+#desk h2 {font-weight:600}
+#desk h3 {margin:0 0 4px}
+#desk section {scroll-margin-top:88px}
+#desk section:focus {outline-offset:2px}
+.desk-intro,.desk-title,.desk-sticky,.desk-person,.desk-offer,.desk-board,.desk-pages,.desk-links,.desk-tools,.desk-draw {display:flex;align-items:center;gap:12px}
+.desk-intro,.desk-title,.desk-sticky,.desk-person,.desk-offer,.desk-board,.desk-pages {justify-content:space-between}
+.desk-intro {margin:24px 0 12px;flex-wrap:wrap}
+.desk-intro p {margin:0}
+.desk-sticky {position:sticky;top:0;background:var(--bg);z-index:3;padding:10px 0 12px;flex-wrap:wrap}
+.desk-sticky .error {flex:1 0 100%;margin:0}
+.desk-links {gap:6px;flex-wrap:wrap}
+.desk-links button,.desk-pages button,.desk-person button {padding-inline:10px;font-size:.85rem}
+.desk-links button:nth-child(2),.desk-links button:nth-child(3):has(+button):not([hidden]) {color:var(--gold)}
+#now {border-top:2px solid var(--accent)}
+.desk-draw {align-items:end;flex-wrap:wrap;margin:12px 0}
+.desk-draw .field {flex:1 1 185px;margin:0}
+.desk-draw .field input {background:var(--bg)}
+.desk-summary {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.desk-summary button {text-align:left;font-size:.85rem;line-height:1.3}
+.desk-summary button:not(:disabled):first-child {color:var(--gold);border-color:var(--gold)}
+.desk-summary strong {display:block;font:700 1.4rem var(--mono)}
+.desk-layout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.desk-layout>div:has(#people[hidden]) {display:none}
+.desk-layout>div:has(#people[hidden])+div {display:grid;grid-column:1/-1;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.desk-title h2 {margin:0}
+.desk-count {font:700 .87rem var(--mono);color:var(--accent)}
+.desk-tools {margin:14px 0 8px}
+.desk-tools select {max-width:47%}
+.desk-pages {gap:4px;margin-bottom:6px}
+.desk-pages small {text-align:center}
+.desk-list {margin-top:10px}
+.desk-person,.desk-board,.desk-offer {border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap}
+.desk-person>div:first-child,.desk-board>div:first-child {flex:1 1 138px}
+.desk-person .row {gap:6px}
+.desk-person strong {font:500 .94rem var(--ui)}
+.desk-list>:last-child {padding-bottom:0}
+.desk-board .code {font-size:.84rem;color:var(--accent)}
+.desk-board[data-state=hold] .code,#calls h2 {color:var(--gold)}
+.desk-board p {margin:.35em 0 0}
+.desk-board .row:empty {display:none}
+.desk-picks,#setup form+form,#setup h3 {border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+.desk-picks small {margin:10px 0 20px}
+#broadcast .tick {flex:1 1 154px}
+#broadcast .tick small {margin-top:4px}
+#broadcast section[aria-label="Room vote"] .row {margin-bottom:8px}
+#setup h3 {margin-bottom:12px}
+#setup textarea {font-family:var(--mono);margin:12px 0}
+#setup form+div {margin-top:16px}
+@media(max-width:940px){
+  .desk-layout,.desk-layout>div:has(#people[hidden])+div {grid-template-columns:minmax(0,1fr);gap:0}
+  .desk-layout>div:has(#people[hidden])+div #setup {grid-row:1}
+}
+@media(max-width:720px){
+  .desk-sticky {position:static}
+  #desk section {scroll-margin-top:6px}
+  .desk-summary {grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
+}
+@media(max-width:500px){
+  .desk-tools {flex-direction:column;gap:6px}
+  .desk-tools select {max-width:none}
+  .desk-pages {flex-wrap:wrap}
+  .desk-pages small {order:3;flex-basis:100%}
+  #desk .panel {padding-inline:14px}
+  .desk-intro {margin-top:16px}
+  .desk-links button {flex-grow:1}
+}
+
+.desk-thread {border-block:1px solid var(--line);padding:1rem 0;margin:1rem 0}
+.desk-thread .row {margin:.55rem 0}
+.desk-thread h3 {color:var(--accent);margin:0}
+#pin-slot {width:6.5rem}
+.desk-recap:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;font:500 .9rem var(--ui)}
+.desk-recap strong {color:var(--accent)}
+.desk-recap button {padding:.4rem .75rem;min-height:2rem}
+@media(max-width:600px){.desk-recap:not([hidden]){gap:.25rem;font-size:.8rem}}

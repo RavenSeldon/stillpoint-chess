@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="redlight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Hundred · Stillpoint Arena</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./arena.css">
+<link rel="stylesheet" href="./field.css">
+<link rel="stylesheet" href="./payoff.css">
+<link rel="stylesheet" href="./thread.css">
+<link rel="stylesheet" href="./path.css">
+<script type="importmap">{"imports":{"chess.js":"./vendor/chess.js"}}</script>
+</head>
+<body class="edition">
+<header class="mast outside"><div class="wrap">
+<button class="brand" id="home">Stillpoint <span>Arena</span></button>
+<nav id="tabs" aria-label="Arena">
+<button id="tab-lobby">Lobby</button><button id="tab-bracket">Bracket</button><button id="tab-fan">Fan zone</button><button id="tab-seat" hidden>My board</button>
+</nav>
+<div class="gear"><span class="tag"><i></i>Offline demo</span><button id="settings" aria-label="Settings"></button></div>
+</div></header>
+<main class="wrap">
+<button id="return-seat" hidden class="primary" style="margin-bottom:16px">Your next game is ready · Check in</button>
+<div id="lobby">
+<section class="bill">
+<div class="eyebrow"><span></span> Last Board Standing · 1v1 chess</div>
+<h1>The<br><em>Hundred</em></h1>
+<div class="specs" id="specs"></div>
+<div class="actions"><button id="enter" class="primary"></button><button id="watch">Follow Raja</button><button id="thread-cue">Red Thread · Wave 02</button></div>
+</section>
+<div class="lobbygrid">
+<section id="roster">
+<div class="titleline"><h2>Featured rivals</h2><span id="seats"></span></div>
+<div id="players"></div>
+<p class="fine" id="about"></p>
+<button id="feature" class="plain">Play Nova’s eight-seat comeback →</button>
+</section>
+<section id="puzzle"></section>
+</div>
+</div>
+<div id="replay" hidden></div>
+<div id="run" hidden></div>
+<div id="tourney" hidden><div id="heading"></div><div id="bracket"></div><details><summary>Survival ring</summary><div id="ring"></div><p id="roll" class="roll"></p></details></div>
+<div id="fan" hidden>
+<p class="kicker">Broadcast rehearsal</p><h1>One Useful Move</h1>
+<p>Run the show for 12 simulated viewers. Vote on a position, try a move, then see what the room picked.</p>
+<div id="producer" class="row"></div><section id="stage" class="panel" hidden aria-label="Shared position"></section>
+</div>
+<section id="play" hidden>
+<div id="gamebar"><div id="gameinfo"></div><div class="row"><button id="skip">Skip wait</button><button id="again">New event</button></div></div>
+<div id="seat"></div></section>
+<footer class="outside"><span>Stillpoint Arena &nbsp; / &nbsp; BEN.MD</span><div class="row"><button id="rules">House rules</button><button id="credits">Credits &amp; licences</button></div></footer>
+</main>
+<noscript>Open in a browser with JavaScript enabled to play the tournament.</noscript>
+<script type="module" src="./js/demo.js"></script>
+</body></html>
