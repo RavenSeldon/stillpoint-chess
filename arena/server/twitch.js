@@ -228,6 +228,8 @@ export class Twitch {
   say(text, key, stageId) {
     if (text && !this.postingIssue && !this.stopped) this.queue.set(key, { text, at: Date.now(), stageId });
   }
+  // A queued story may mention a now-private seat or one of their games.
+  cancelWave() { this.queue.delete("wave"); }
   cancelUnless(show) {
     const current = show.mode === "vote" || (show.mode === "moment" && !show.step) ? show.id : null;
     if (this.queue.get("stage")?.stageId !== current) this.queue.delete("stage");

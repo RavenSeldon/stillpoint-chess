@@ -136,13 +136,15 @@ export function fieldView(root,v,{frames,step,select,initial,demo=false,nominate
     const grid=h(".hf-grid",{role:"group","aria-label":"Players in draw order"}), filters=h(".hf-filters");
     const title=h("div"), bar=h(".hf-progress",{hidden:true}), hero=h("div"), stats=h("div"), card=h("section.hf-card"), footer=h("div.hf-directory");
     const panel=h("section"), thread=h("section"), room=h("div"), feedback=h("small",{role:"status"});
+    let nominated=null;
     const nominateButton=h("button",{type:"button",onclick:async()=>{
       const {slot}=state.selected, {round}=state.v.thread;
       nominateButton.disabled=true;
       const r=await nominate({type:"thread",slot,round});
       nominateButton.disabled=false;
-      if(state.v.thread?.round===round)feedback.textContent=r.ok?
-        "Seat "+pad(slot)+" nominated. You can change your pick.":r.message||"Nominations are closed.";
+      if(state.v.thread?.round!==round)return;
+      nominated=r.ok?slot:null;
+      feedback.textContent=r.ok?"Seat "+pad(slot)+" nominated. You can change your pick.":r.message||"That pick is unavailable.";
     }});
     const inspectPick=h("button.sh-room-pick",{type:"button",onclick:()=>{
       const seat=pick(state.v);
@@ -185,7 +187,8 @@ export function fieldView(root,v,{frames,step,select,initial,demo=false,nominate
       const b=v.thread;
       ballot.hidden=!nominate || !b?.open;
       if(ballot.hidden)return;
-      if(state.round!==b.round){
+      if(state.round!==b.round || (nominated && v.seats.some(p=>p.slot===nominated&&p.noSpotlight))){
+        nominated=null;
         feedback.textContent="";
         state.round=b.round;
       }
@@ -193,13 +196,14 @@ export function fieldView(root,v,{frames,step,select,initial,demo=false,nominate
       inspectPick.hidden=!featured||featured.id===s.id;
       const caption=featured?"Inspect "+pad(featured.slot):"";
       if(inspectPick.textContent!==caption)inspectPick.textContent=caption;
+      nominateButton.hidden=!!s.noSpotlight;
       const text="Nominate seat "+pad(s.slot);
       if(nominateButton.textContent!==text)nominateButton.textContent=text;
-      region(room,[b,v.featuredSlot,v.chatLive,s.slot],()=>[
-        h("strong",b.slot?"Room pick · "+pad(b.slot)+" ("+b.count+" of "+b.total+")":"Give the room a story"),
+      region(room,[b,v.featuredSlot,v.chatLive,s.slot,s.noSpotlight],()=>[
+        h("strong",b.slot?"Room pick · "+pad(b.slot)+" ("+b.count+" of "+b.total+")":"Room pick · "+(b.minimum||3)+" nominations for one seat"),
         v.featuredSlot?" · Host pinned "+pad(v.featuredSlot):"",
         h("small",(b.reopened?"Nominations restarted. Pick again. ":"")+
-          "One pick for the stream. No effect on play."+(v.chatLive?" In chat, !thread "+s.slot+".":""))]);
+          (s.noSpotlight?"This seat is available for private following only.":"You can change your pick."+(v.chatLive?" In chat, !thread "+s.slot+".":"")))]);
     }
     function render(hits){
       const v=state.v;
@@ -258,9 +262,9 @@ export function fieldView(root,v,{frames,step,select,initial,demo=false,nominate
 // Talk only about the pairing and its sealed route. A result may be in review.
 export function spotlight(v, now) {
   if (v.phase !== "running") return null;
-  const pairs = v.bracket.filter(m => m.wave === v.wave && m.status === "playing" && m.slots.every(s => s?.id));
+  const people = new Map(v.seats.filter(s=>!s.noSpotlight).map(s => [s.id, s]));
+  const pairs = v.bracket.filter(m => m.wave === v.wave && m.status === "playing" && m.slots.every(s => people.has(s?.id)));
   if (!pairs.length) return null;
-  const people = new Map(v.seats.map(s => [s.id, s]));
   const index = Math.floor(now / 18000) % pairs.length;
   const nominee=pick(v);
   const pinned=nominee&&pairs.find(m=>lookup(m,nominee.id));
@@ -325,11 +329,11 @@ export function broadcast(root,v,now = Date.now(),{sound=false}={}) {
   if(ui.next.textContent!==soon)ui.next.textContent=soon;
   region(ui.focus,focus,()=>focus&&h(".hf-focus",h("p.kicker",focus.label||"Pairing to follow"),h("strong",focus.seats.map(pad).join("  ×  ")),h("p",focus.line)));
   const final=filled&&active.length<=8;
-  region(ui.field,[v.id,filled,final,v.champion,filled?v.seats.map(s=>[s.slot,lives(s)]):[ready,v.config.size]],()=>{
-    if(champion){
-      const slot=new Map(v.seats.map(s=>[s.id,s.slot]));
+  region(ui.field,[v.id,filled,final,v.champion,filled?v.seats.map(s=>[s.slot,lives(s),s.noSpotlight]):[ready,v.config.size]],()=>{
+    if(champion && !champion.noSpotlight){
+      const slot=new Map(v.seats.filter(s=>!s.noSpotlight).map(s=>[s.id,s.slot]));
       return h(".hf-last.hf-route",h("p.kicker","How they got here"),pathFor(v,champion.id).filter(m=>m.opp?.id).map(m=>
-        h("div",h("span","Wave "+pad(m.wave)),h("span","Seat "+pad(slot.get(m.opp.id))),h("span.hf-badge."+m.label.toLowerCase(),m.label))));
+        h("div",h("span","Wave "+pad(m.wave)),h("span",slot.has(m.opp.id)?"Seat "+pad(slot.get(m.opp.id)):"Opponent"),h("span.hf-badge."+m.label.toLowerCase(),m.label))));
     }
     if(final)return h(".hf-last",active.map(s=>{
       const el=h("div",h("span","Seat "+pad(s.slot)),hearts(s.hearts));

@@ -128,7 +128,7 @@ function open() {
   const director=h("section.desk-thread",{hidden:true},h("h3","Red Thread"),pinned,leaders,
     h("form.row",{onsubmit:e=>{e.preventDefault();act({type:"featureThread",slot:Number(pin.value)});}},
       pin,h("button","Pin seat"),btn("Automatic",{type:"featureThread",slot:0})),
-    h("small","Pin a seat for the overlay. Automatic follows the room’s top pick, then rotates if they have no pairing."));
+    h("small","Pin a seat for the overlay. Automatic needs three nominations for one seat. Otherwise eligible pairings rotate. A private player can’t be pinned."));
   stage.append(h("h2", "On stream"), twitch, director, stageControls, selection, offers.el);
   for (const d of [boards,calls,people]) d.el.classList.add("panel");
   root.replaceChildren(

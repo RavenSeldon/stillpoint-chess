@@ -21,6 +21,7 @@
     "rehearse": "node scripts/rehearse.js",
     "twitch:login": "node scripts/twitch-login.js",
     "test": "node --test tests/*.test.js",
+    "test:privacy": "node tests/privacy-ui.mjs",
     "test:thread": "npm run portable && node tests/red-show.mjs",
     "test:audience": "node tests/audience.mjs",
     "test:browser": "node tests/browser.mjs",

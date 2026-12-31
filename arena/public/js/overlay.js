@@ -24,7 +24,7 @@ function paint() {
     if (!$("ring").hidden) broadcast($("ring"), v, net.now(), { sound });
     $("roll").textContent = $("ring").hidden ? "" : v.phase === "finished" ? "Every result is at " + where(v) : v.phase === "lobby"
       ? (v.inviteOnly ? "Invited players" : "Free entry") + "   ·   Take a seat at " + where(v)
-      : v.chatLive && v.thread?.open ? "Pick the story · !thread "+Math.min(42,v.seats.length)+"   ·   "+(v.chatReplies?"Find a seat · !seat "+Math.min(42,v.seats.length)+"   ·   ":"")+where(v)
+      : v.chatLive && v.thread?.open ? "Pick the story · !thread + seat number   ·   "+(v.chatReplies?"Find a seat · !seat + number   ·   ":"")+where(v)
       : "Pick a number and follow it at " + where(v);
   } else {
     drawRing($("ring"), v, net.now()); $("roll").textContent = roll(v);

@@ -2,26 +2,30 @@
 export const seatNo = n => String(n).padStart(2,"0");
 export function pick(v) {
   const number = v.featuredSlot || v.thread?.slot;
-  return v.seats.find(s => s.slot === number);
+  return v.seats.find(s => s.slot === number && !s.noSpotlight);
 }
 
 // The opening two waves form one chapter. A player's later exit must never
 // change what happened at the end of it. No clocks, aliases or reasons here.
-export function secondWave(v, r = v.recap) {
+export function secondWave(v, r = v.recap, inspect = null) {
   if (r?.wave !== 2 || !r.survivors?.length) return null;
-  const seats = r.survivors;
+  // The public standings and a visitor's private inspection remain complete.
+  // The producer, OBS and chat get only the seats eligible for a feature.
+  const allowed = new Set(v.seats.filter(s=>!s.noSpotlight).map(s=>s.slot));
+  const seats = inspect ? r.survivors : r.survivors.filter(n=>allowed.has(n));
   const released = v.thread?.released;
   const choice = pick(released?.wave === 2 ? {...v, thread:released} : v);
-  const slot = choice?.slot ?? seats[0];
+  const slot = inspect?.slot ?? choice?.slot ?? seats[0];
   const subject = v.seats.find(s=>s.slot===slot);
-  if (!subject) return null;
+  const total = r.survivors.length;
+  if (!subject) return {seats,total,slot:null,legs:[],left:r.left,verdict:"",source:"",carry:null};
   const byId = new Map(v.seats.map(s=>[s.id,s.slot]));
   const legs = [1,2].map(wave=>{
     const game = v.bracket.find(m=>m.wave===wave && m.status==="sealed" && m.slots.some(s=>s?.id===subject.id));
     const opp = game && byId.get(game.slots.find(s=>s?.id!==subject.id)?.id);
     const result = !game ? "Rest" : !opp ? "Rest" : game.note==="Advanced" ? (game.winner===subject.id?"Pass":"Closed") :
       !game.winner ? "Closed" : game.winner===subject.id ? "Win" : "Loss";
-    return {wave,opp,result};
+    return {wave,opp:inspect||allowed.has(opp)?opp:undefined,result};
   });
   const survived = seats.includes(slot);
   const [a,b] = legs.map(m=>m.result);
@@ -32,12 +36,13 @@ export function secondWave(v, r = v.recap) {
     a==="Loss" && b==="Loss" ? "Their run ends here." :
     a==="Win" && b==="Loss" ? "A first loss. One heart spent." : "Their path through wave two.";
   const source = v.featuredSlot ? "Host pick" : choice ? "Room pick" : "Comeback";
-  return { seats, slot, legs, verdict, source, carry, survived, left:r.left };
+  return { seats, total, slot, legs, verdict, source, carry, survived, left:r.left };
 }
 
 export function waveLine(v,r) {
   const story = secondWave(v,r);
   if (!story) return r ? r.text+(r.story?" "+r.story:"") : "";
-  const n = story.seats.length;
+  const n = story.total;
+  if (!story.slot) return n+(n===1?" player won":" players won")+" on their last heart.";
   return n+" "+(n===1?"player won":"players won")+" on their last heart. "+story.source+" · Seat "+seatNo(story.slot)+". "+story.verdict;
 }

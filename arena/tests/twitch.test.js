@@ -109,6 +109,7 @@ test("EventSub stand-in · 100 players, Red Thread through chat and the room, se
   const { Sim }=await import("./helpers.js");
   const { Store }=await import("../server/store.js");
   const sim=new Sim({size:100});sim.draw();
+  sim.state.seats[sim.state.draw.order[87]].noSpotlight=true;
   const dir=mkdtempSync(join(tmpdir(),"arena-field-tw-"));
   const store=new Store(join(dir,"arena.sqlite"));
   store.commit({state:sim.state,seq:0,events:sim.log,actor:"system",fresh:true});
@@ -122,8 +123,11 @@ test("EventSub stand-in · 100 players, Red Thread through chat and the room, se
     assert.equal(room.view.chatReplies,true);
     assert.equal(room.view.boards,50);
     const {round} = room.view.thread;
-    m.chat("outside","!thread 88",{source_broadcaster_user_id:"44"});
-    m.chat("late","!thread 88",{},undefined,new Date(Date.now()-10000).toISOString());
+    assert.equal(room.view.thread.minimum,3);
+    m.chat("outside","!thread 89",{source_broadcaster_user_id:"44"});
+    m.chat("late","!thread 89",{},undefined,new Date(Date.now()-10000).toISOString());
+    m.chat("optout","!thread 88");
+    assert.equal((await room.send({type:"thread",slot:88,round})).ok,false);
     m.chat("one","!thread 7");
     m.chat("one","!thread 42");
     m.chat("two","!thread 42");
@@ -134,6 +138,7 @@ test("EventSub stand-in · 100 players, Red Thread through chat and the room, se
     assert.doesNotMatch(JSON.stringify(room.view.thread),/t:one|t:two|t:outside/);
     m.clear("two");
     await until(()=>room.view.thread.total===2 && room.view.thread.count===2,4000);
+    assert.equal(room.view.thread.slot,0,"withdrawn chat vote drops the seat below the minimum");
     assert.equal(m.sent.length,0,"no per-person reply to thread nominations");
     m.chat("outside","!seat 99",{source_broadcaster_user_id:"44"});
     m.chat("viewer","!seat 42");
@@ -142,13 +147,13 @@ test("EventSub stand-in · 100 players, Red Thread through chat and the room, se
     const messages=m.sent.map(x=>x.message).join(" ");
     assert.match(messages,/100 remain/);
     assert.match(messages,/Seat 42 .*two hearts.*#seat=e1\.42/);
-    // Three excited people inside the cooldown get one line that answers all of them.
+    // Batch lookups without featuring a seat that declined the spotlight.
     for(const [who,n] of [["a",7],["b",61],["c",88],["d",61]])m.chat(who,"!seat "+n);
     await until(()=>m.sent.length===3,4000);
     await new Promise(r=>setTimeout(r,400));
     assert.equal(m.sent.length,3);
-    assert.match(m.sent[2].message,/Seat 7 two hearts · Seat 61 two hearts · Seat 88 two hearts/);
-    assert.doesNotMatch(m.sent.map(x=>x.message).join(" "),/Seat 99|Player \d|H00|check.in/);
+    assert.match(m.sent[2].message,/Seat 7 two hearts · Seat 61 two hearts/);
+    assert.doesNotMatch(m.sent.map(x=>x.message).join(" "),/Seat 88|Seat 99|Player \d|H00|check.in/);
     assert.ok(m.sent.every(x=>x.for_source_only));
     m.postStatus=403;
     m.chat("moderator","!rules");
@@ -161,6 +166,9 @@ test("EventSub stand-in · 100 players, Red Thread through chat and the room, se
 
 test("queued chat prompts disappear when a study is revealed or removed", () => {
   const t = new Twitch({secret:"mock"});
+  t.say("Seat 88", "wave");
+  t.cancelWave();
+  assert.equal(t.queue.has("wave"),false,"a stale story leaves the posting queue");
   t.say("Vote now", "stage", "v1");
   t.say("Start", "wave");
   t.cancelUnless({mode:"vote", id:"v1"});

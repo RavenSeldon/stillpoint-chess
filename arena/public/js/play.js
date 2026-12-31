@@ -14,7 +14,17 @@ export function mountSeat(root, net, { returnKey = null, demo = false, portraitF
     them: h(".plate"), me: h(".plate"), side: h("div"), after: h("section.outside"), signal: h("p.signal"), error: h("p.error", { role: "alert" }),
   };
   const table = h(".table", el.turn, el.them, el.box, el.file, el.me, el.confirm);
-  const room = h(".room", table, h("div", el.side, el.error, el.signal));
+  // Keep this control mounted through moves, clock updates and Focus Shield.
+  // The preference belongs to this event seat, including its other devices.
+  const privacySummary = h("summary"), privacyStatus = h("small", { role: "status" });
+  let privacyPending = false;
+  const noSpotlight = h("input#no-spotlight", { type: "checkbox", "aria-labelledby": "privacy-label",
+    "aria-describedby": "privacy-hint", onclick: e => { if (privacyPending) e.preventDefault(); }, onchange: setPrivacy });
+  const privacy = h("details#stream-privacy", { hidden: true }, privacySummary,
+    h("label.tick", noSpotlight, h("span", h("span#privacy-label", "Keep me out of the spotlight"),
+      h("small#privacy-hint", "Your seat and results stay public. Opting out also cancels permission to show your games. To share later, give permission again."))),
+    privacyStatus);
+  const room = h(".room", table, h("div", el.side, !demo && privacy, el.error, el.signal));
   root.replaceChildren(el.banner, room, el.after, comfortPanel({ play: true }));
   const board = new Board(el.box, { label: "Your board", onMove: choose });
   const originalTitle = document.title;
@@ -29,6 +39,27 @@ export function mountSeat(root, net, { returnKey = null, demo = false, portraitF
   const game = () => replay(view.board.moves);
   const connected = () => net.status === "live" || (demo && net.status === "local");
   const myTurn = () => connected() && view?.board?.status === "running" && view.board.turn === view.board.colour;
+
+  async function setPrivacy() {
+    const requested = noSpotlight.checked;
+    privacyPending = true;
+    noSpotlight.setAttribute("aria-disabled", "true");
+    privacyStatus.textContent = "Saving…";
+    const r = await net.send({ type: "privacy", noSpotlight: requested });
+    privacyPending = false;
+    noSpotlight.removeAttribute("aria-disabled");
+    if (!r.ok) noSpotlight.checked = !!view.me?.noSpotlight;
+    privacyStatus.textContent = r.ok ? "Saved for this event." : r.message || "Couldn’t save. Please try again.";
+  }
+
+  function showPrivacy() {
+    privacy.hidden = demo || view.config.size <= 8;
+    if (privacy.hidden) return;
+    const off = !!view.me.noSpotlight;
+    if (!privacyPending) noSpotlight.checked = off;
+    const label = off ? "Stream privacy · Spotlight off" : "Stream privacy · Spotlight allowed";
+    if (privacySummary.textContent !== label) privacySummary.textContent = label;
+  }
 
   function choose(uci) {
     if (!myTurn() || sending) return;
@@ -116,7 +147,7 @@ export function mountSeat(root, net, { returnKey = null, demo = false, portraitF
         m.status === "held" ? h("p", m.questionedByMe ? "The arbiter is looking at your question. The next wave waits for the answer." : "The arbiter is checking this result. The next wave waits for the answer.") : [h("p", m.sealAt ? "The result becomes final in " : demo ? "The result becomes final five seconds after the other boards finish." : "The result becomes final a minute after the other boards finish.", m.sealAt && h("span#count", span(until))), !demo && h("button#question", { type: "button", onclick: async () => { const note = h("textarea#q-note", { maxLength: 240 }); if (await dialog({ title: "Question this result?", yes: "Ask the arbiter", body: ["The next wave waits while the arbiter looks. Use this for a fault or a wrong result.", h("label.field", h("span", "What happened?"), note)] })) act({ type: "challenge", node: m.node, note: note.value }); } }, "Something was wrong with this result")]],
       off: () => [!v.matches.length && h("p.kicker", "Opening rest · Both hearts intact"), h("h1", n.wave > v.wave + 1 || !n.notBefore ? `You can rest until wave ${n.wave}` : "You're done with this wave"), n.notBefore && h("p.big-time", `Not before ${at(n.notBefore)}`), h("p", "This page will show the exact time and a check-in button once your match is set.")],
       intermission: () => [h("h1", "That's all for this session"), h("p", v.me.hearts ? `You're still in, with ${plural(v.me.hearts, "heart")}. ${n.wave ? `You next play in wave ${n.wave}.` : ""}` : "Your run is over."), h("p", v.note || "The host will announce when play picks up again. Your seat is saved in this browser.")],
-      out: () => [h("h1", "Your run is over"), h("p", demo ? "Both hearts are spent. Replay your games below or follow the remaining players in the bracket." : "Both hearts are spent. Thank you for playing. Your games are below, and you can still offer a position to the show.")],
+      out: () => [h("h1", "Your run is over"), h("p", demo ? "Both hearts are spent. Replay your games below or follow the remaining players in the bracket." : "Both hearts are spent. Thank you for playing. Your games are below.")],
       left: () => [h("h1", "You've left the tournament"), h("p", "Your finished games are below if you want them.")],
       finished: () => [h("h1", n.champion ? "You're the last board standing" : v.champion ? `${v.champion} is the last board standing` : "The event has ended"), h("p", "Your games are below. Copy them if you'd like to keep them.")],
     }[n.kind]?.() || h("p", "One moment.")));
@@ -141,7 +172,7 @@ export function mountSeat(root, net, { returnKey = null, demo = false, portraitF
   // ---------- finished games and One Useful Move ----------
   function after() {
     const v = view, done = v.matches.filter((m) => m.games.length);
-    region(el.after, [done, v.bracket, v.next.kind], () => [
+    region(el.after, [done, v.bracket, v.next.kind, v.me.noSpotlight], () => [
       !demo && v.config.size > 8 && !v.board && ["review","off","out","intermission"].includes(v.next.kind) &&
         h("p.quiet", h("a", { href: "./#break-studies", target:"_blank", rel:"noopener" }, "Visit the room in another tab"),
           v.me.status==="in" && v.phase==="running" ? " · Leave this seat open for your next check-in." : " · Follow a seat or try a puzzle."),
@@ -160,7 +191,7 @@ export function mountSeat(root, net, { returnKey = null, demo = false, portraitF
       h("div", h("p", g.stopped ? "The event was stopped during this game." : `${g.outcome.winner === null ? "Drawn" : g.outcome.winner === g.colour ? "You won" : "You lost"} by ${WHY[g.outcome.reason]}.`),
         h(".row", h("button", { type: "button", onclick: (e) => copy(g.pgn, e.target) }, "Copy PGN"), h("button", { type: "button", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([g.pgn], { type: "application/x-chess-pgn" })), download: `arena-${id}.pgn` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }, "Download PGN"), h("a", { href: STUDY, target: "_blank", rel: "noreferrer" }, "Open Stillpoint")),
         h("p.quiet", "In First Light, paste the PGN under Play. Only you transfer the game. It loads the last position for practice, and the engine may reply."),
-        !demo && m.status === "sealed" && [h("h3", "One Useful Move"), h("p", "Step to a move you'd like the room to see, even one you missed. The host can only show it if you and your opponent both agree. Neither of you is told what the other chose."),
+        !demo && !view.me.noSpotlight && m.status === "sealed" && [h("h3", "One Useful Move"), h("p", "Step to a move you'd like the room to see, even one you missed. The host can only show it if you and your opponent both agree. Neither of you is told what the other chose."),
           h("label.tick", h("input", { type: "checkbox", id: `yes-${id}`, checked: agreed, onchange: (e) => act({ type: "consent", node: m.node, yes: e.target.checked }) }), h("span", "Positions from this match may be shown", h("small", "You can change your mind and it comes off screen. Recordings of the stream can't be undone."))),
           h("label.field", h("span", "What were you thinking? Optional."), h("textarea", { id: `th-${id}`, maxLength: 240, value: mine?.thought || "" })),
           h("label.tick", h("input", { type: "checkbox", id: `nm-${id}`, checked: !!mine?.showName }), h("span", "Show my event name with it")),
@@ -181,7 +212,7 @@ export function mountSeat(root, net, { returnKey = null, demo = false, portraitF
     document.body.classList.toggle("shielded", on && prefs().shield); document.body.classList.toggle("no-coords", !prefs().coords);
     if (!demo) document.title = view.next.kind === "checkin" && !view.board?.present
       ? "Check in · Wave " + view.wave + " · Stillpoint" : originalTitle;
-    banner(); paintBoard(); paintClocks(); side(); after(); signal();
+    banner(); paintBoard(); paintClocks(); side(); showPrivacy(); after(); signal();
   }
   net.on("view", (v) => { view = v; paint(); });
   net.on("state", () => { if (view) { signal(); paintBoard(); } });

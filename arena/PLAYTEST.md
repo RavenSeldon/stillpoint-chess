@@ -47,13 +47,13 @@ npm run desk
 
 **Crew** — A host directs the public scene. A separate arbiter handles clocks, rulings and private messages. A moderator checks aliases, chat and access problems. Only capture `/overlay` as a 1920 × 1080 OBS browser source. Never use a whole-desktop capture. Record a short test with headphones, check text at phone size and put the room URL in the channel description.
 
-**Doors, 20 minutes before draw** — From Event → Invitations make up to 100 single-use codes and distribute privately. Invite-only refers to playing. Anyone with the URL can watch the public room. State the time zone and planned close time. Ask players to try Practice, choose a public alias, read the rules, confirm 18+, take a seat and press **I’m ready**. Encourage a return key before play. Explain that changing devices does not sign out the original device.
+**Doors, 20 minutes before draw** — From Event → Invitations make up to 100 single-use codes and distribute privately. Invite-only refers to playing. Anyone with the URL can watch the public room. State the time zone and planned close time. Mention **Keep me out of the spotlight** at entry and **My seat → Stream privacy** during play. Anyone can opt out without affecting their standing. In the dress rehearsal, withdraw a pin and a shared position from a player device and verify both disappear from the stream. Ask players to try Practice, choose a public alias, read the rules, confirm 18+, take a seat and press **I’m ready**. Encourage a return key before play. Explain that changing devices does not sign out the original device.
 
 **Draw** — Ask for a word from the room, enter it at the desk and show the public draw receipt. If short, use the explicit smaller draw. An odd field gives a random opening rest with both hearts intact. With fewer than nine, leave entry open or organise a separate four- or eight-seat rehearsal. No new players join after the draw.
 
 **Wave one** — The ordinary check-in is three minutes. A missing player gets an automatic minute of grace. Each player has one three-minute breather for the event, which can shift the waiting boards. Use the desk’s missing check-in filter privately. The opener is 5+3. A draw leads to a 5+2 White versus 4+2 Black decider with draw odds for Black. Read the house timeout rule under `/rules` before adjudicating.
 
-**Get a thread going** — “Pick somebody before we know how good they are. Keep the number to yourself, or tell us who to put on stream.” Point viewers to **Tie to seat** on the public field. For a broadcast pick use **Nominate** or `!thread 42` with the chosen number. Pin the leading number under **On stream → Red Thread**. A pin stays over the chapter until **Automatic**. If your pick rests, the overlay can still rotate through active pairs.
+**Get a thread going** — “Pick somebody before we know how good they are. Keep the number to yourself, or tell us who to put on stream.” Point viewers to **Tie to seat** on the public field. For a broadcast pick use **Nominate** or `!thread 42` with the chosen number. A seat needs three distinct nominations to steer the automatic selection. The host may also choose any eligible seat. Pin the leading number under **On stream → Red Thread**. A pin stays over the chapter until **Automatic**. If your pick rests, the overlay can still rotate through active pairs.
 
 **When the field goes quiet** — Pick a two-heart pairing on the overlay. Invite the room to remember both numbers. After two minutes, offer two desk studies, wait through the actual stream delay, then reveal a thought and one move at a time. Return to the field. Avoid repeating a single poll for each slow game. A fast finisher can keep My seat open and solve privately in another tab. The next check-in changes the tab title and can play an optional chime. Browser background behaviour varies.
 
@@ -91,6 +91,7 @@ npm test
 npm run test:browser
 npm run test:audience
 npm run test:thread
+npm run test:privacy
 npm run playtest
 npm run test:load -- 100 100
 npm run test:load -- 128 100

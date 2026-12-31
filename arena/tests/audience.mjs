@@ -86,9 +86,19 @@ try {
   assert.equal(host.view.thread.total,0,"Following privately cannot nominate a seat");
   await room.click(".sh-ballot button:not(.sh-room-pick)");
   await room.waitForSelector(".sh-ballot :text('Seat 42 nominated.')");
+  await until(()=>host.view.thread.total===1);
+  assert.equal(host.view.thread.slot,0,"one nomination cannot steer OBS");
+  for(const total of [2,3]){
+    const supporter=new Client(base,"watch",jar(await fetch(base+"/")));
+    peers.push(supporter);
+    await until(()=>supporter.view?.thread);
+    assert.ok((await supporter.send({type:"thread",round:supporter.view.thread.round,slot:42})).ok);
+    await until(()=>host.view.thread.total===total);
+    assert.equal(host.view.thread.slot,total===3?42:0);
+  }
   await obs.waitForSelector(".hf-focus :text('Room pick · Seat 42')");
   assert.equal(await obs.locator("[data-slot='42'].on-air").count(),1);
-  assert.equal(await room.locator(".sh-ballot strong").innerText(),"Room pick · 42 (1 of 1)");
+  assert.equal(await room.locator(".sh-ballot strong").innerText(),"Room pick · 42 (3 of 3)");
   const desk=await page("/host#host-key",1240,940);
   await desk.fill("#pin-slot","3");
   await desk.click(".desk-thread :text('Pin seat')");
@@ -97,6 +107,13 @@ try {
   await obs.waitForSelector(".hf-focus :text('Room pick · Seat 42')");
   await room.reload();
   await room.waitForSelector(".rt-release");
+  const subject=peers.find(p=>!p.closed && p.view?.me?.id===host.view.seats[41].id);
+  assert.ok((await subject.send({type:"privacy",noSpotlight:true})).ok);
+  await until(()=>host.view.thread.total===0);
+  await room.waitForSelector(".sh-ballot button:not(.sh-room-pick)",{state:"hidden"});
+  await obs.waitForSelector("[data-slot='42'].on-air",{state:"detached"});
+  assert.ok(await room.isVisible(".rt-release"),"private following remains available");
+  assert.equal((await host.send({type:"featureThread",slot:42})).ok,false);
   assert.deepEqual(errors,[]);
   console.log("100 invited seats, presence, 390px room, private puzzle, stage vote, 1080p overlay, private follow, nomination and host pin passed.");
 } finally {

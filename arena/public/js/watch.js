@@ -62,6 +62,10 @@ function entry(v) {
       h("form", { onsubmit: join }, h("label.field", { htmlFor: "alias" }, h("span", "Event name"), h("input#alias", { required: true, minLength: 2, maxLength: 24, autocomplete: "off" }), h("small", "Everyone will see this. It doesn't need to match your Twitch name.")),
         h("p", h("button", { type: "button", onclick: () => { $("alias").value = neutral(); } }, "Pick a neutral name for me")),
         h("label.field", { htmlFor: "code" }, h("span", v.inviteOnly ? "Invitation code" : "Invitation code, if you were given one"), h("input#code", { required: v.inviteOnly, autocomplete: "off", maxLength: 40 })),
+        v.config.size > 8 && h("label.tick",
+          h("input#no-spotlight", { type: "checkbox", "aria-labelledby": "privacy-label", "aria-describedby": "privacy-hint" }),
+          h("span", h("span#privacy-label", "Keep me out of the spotlight"),
+            h("small#privacy-hint", "Skip stream features. Your seat and results stay public. Change this any time in My seat."))),
         v.config.adultsOnly && h("label.tick", h("input#adult", { type: "checkbox", required: true }), h("span", "I'm 18 or over")),
         h("label.tick", h("input#agree", { type: "checkbox", required: true }), h("span", "I've read the ", h("a", { href: "./rules", target: "_blank" }, "player rules"))),
         h("p#why.error", { role: "alert" }), h("button.primary", "Take a seat")), returnForm()];
@@ -71,7 +75,7 @@ const returnForm = () => h("details", h("summary", "Come back to my seat on this
   h("label.field", { htmlFor: "rkey" }, h("span", "Return key"), h("input#rkey", { required: true, autocomplete: "off" })), h("p#rwhy.error", { role: "alert" }), h("button", "Open my seat")));
 async function join(e) {
   e.preventDefault();
-  const r = await post("/api/join", { alias: $("alias").value, code: $("code").value || undefined, adult: $("adult")?.checked, rules: $("agree").checked });
+  const r = await post("/api/join", { alias: $("alias").value, code: $("code").value || undefined, adult: $("adult")?.checked, rules: $("agree").checked, noSpotlight: $("no-spotlight")?.checked });
   if (r.ok) location.assign("./play"); else $("why").textContent = r.message;
 }
 export function neutral() {

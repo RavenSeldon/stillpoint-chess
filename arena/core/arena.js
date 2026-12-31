@@ -305,7 +305,12 @@ function offStage(s, node) {
   const show = s.show;
   if (show.key?.startsWith(node + ":") || show.options?.some((k) => k.startsWith(node + ":"))) s.show = { mode: "bracket" };
 }
-const canShow = (s, m) => m.status === "sealed" && released(s, m.wave) && m.slots.every((id) => m.consent[id] === true);
+const canShow = (s, m) => m.status === "sealed" && released(s, m.wave) &&
+  m.slots.every((id) => !s.seats[id]?.noSpotlight && m.consent[id] === true);
+
+function checkSharing(s, actor) {
+  if (seatIn(s, actor).noSpotlight) refuse("privacy", "Turn the spotlight back on before sharing a game.");
+}
 
 /** Resolve "B:seat" or "study:a" to a position and its continuation. Returns null when it may not be shown. */
 export function momentFor(s, key) {
@@ -402,8 +407,27 @@ const COMMANDS = {
     s.calls.push({ id: s.nextCall++, seat: a.seat, kind, note: cleanNote(c.note), at: now, done: false });
     ev("arbiter.called", { seat: a.seat, kind });
   }],
+  privacy: ["player", (s, c, a, now, ev) => {
+    const seat = seatIn(s, a);
+    if (s.config.size < MIN_FIELD || typeof c.noSpotlight !== "boolean") {
+      refuse("privacy", "Choose a spotlight setting for this field.");
+    }
+    seat.noSpotlight = c.noSpotlight;
+    if (seat.noSpotlight) {
+      if (s.draw.order?.[s.featuredSlot - 1] === a.seat) s.featuredSlot = 0;
+      // A later change of mind must never revive a previous offer or consent.
+      for (const m of Object.values(s.matches)) {
+        if (!m.slots.includes(a.seat)) continue;
+        if (m.consent[a.seat]) m.consent[a.seat] = false;
+        delete m.moments[a.seat];
+        offStage(s, m.node);
+      }
+    }
+    ev("seat.privacy", { seat: a.seat, noSpotlight: seat.noSpotlight });
+  }],
   consent: ["player", (s, c, a, now, ev) => {
     const m = myMatch(s, c, a);
+    if (c.yes === true) checkSharing(s, a);
     m.consent[a.seat] = c.yes === true;
     if (!m.consent[a.seat]) offStage(s, m.node);
     ev("moment.consent", { node: m.node, seat: a.seat, yes: m.consent[a.seat] });
@@ -411,6 +435,7 @@ const COMMANDS = {
   moment: ["player", (s, c, a, now, ev) => {
     const m = myMatch(s, c, a);
     if (c.game == null) { delete m.moments[a.seat]; offStage(s, m.node); return; }
+    checkSharing(s, a);
     const g = s.games[c.game];
     if (!g || g.node !== m.node || g.status !== "ended") refuse("moment", "Choose a move from a finished game in this match.");
     if (!Number.isInteger(c.ply) || c.ply < 0 || c.ply >= g.moves.length) refuse("moment", "Choose a move from this game.");
@@ -495,6 +520,9 @@ const COMMANDS = {
   featureThread: ["host", (s, c, a, now, ev) => {
     if (!Number.isInteger(c.slot) || c.slot < 0 || (c.slot && !s.draw.order?.[c.slot - 1])) {
       refuse("slot", "Choose a seat in this draw, or use automatic selection.");
+    }
+    if (c.slot && s.seats[s.draw.order[c.slot - 1]].noSpotlight) {
+      refuse("privacy", "This seat is unavailable for the spotlight.");
     }
     s.featuredSlot = c.slot;
     ev("thread.featured", { slot: c.slot });
@@ -597,7 +625,10 @@ export function dispatch(state, cmd, actor, now) {
   if (cmd.type === "join" && actor.role === "system") {
     if (s.phase !== "lobby") refuse("phase", "Entry has closed for this event. You're welcome to watch.");
     if (Object.keys(s.seats).length >= (s.config.size >= 100 ? 256 : 64)) refuse("full", "The entry list is full. You're welcome to watch.");
-    s.seats[cmd.seat] = { id: cmd.seat, alias: uniqueAlias(s, cmd.alias), status: "lobby", ready: false, hearts: 2, breathers: 0, joinedAt: now };
+    s.seats[cmd.seat] = {
+      id: cmd.seat, alias: uniqueAlias(s, cmd.alias), status: "lobby", ready: false, hearts: 2, breathers: 0, joinedAt: now,
+      noSpotlight: s.config.size >= MIN_FIELD && cmd.noSpotlight === true,
+    };
     ev("seat.joined", { seat: cmd.seat });
     return { state: s, events };
   }

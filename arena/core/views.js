@@ -55,9 +55,15 @@ function stage(s, crowd) {
 }
 
 function eventInfo(s) {
+  // The released result remains fixed. Whether a seat can be singled out on
+  // air is evaluated on every read, including a replay or a restored session.
+  const excluded = (slot) => s.seats[s.draw.order?.[slot - 1]]?.noSpotlight;
+  const recap = s.recap?.comeback && excluded(s.recap.comeback.slot)
+    ? { ...s.recap, comeback: null, story: `${s.recap.survivors.length} won on their last heart.` }
+    : s.recap ?? null;
   return {
     id: s.id, name: s.name, rules: s.rules, phase: s.phase, stopped: !!s.stopped, wave: s.wave, session: s.session, note: s.note,
-    waveOpenedAt: s.waveOpenedAt ?? null, recap: s.recap ?? null, featuredSlot: s.featuredSlot ?? 0, replayAt: s.replayAt ?? null,
+    waveOpenedAt: s.waveOpenedAt ?? null, recap, featuredSlot: excluded(s.featuredSlot) ? 0 : s.featuredSlot ?? 0, replayAt: s.replayAt ?? null,
     config: s.config, entries: s.phase === "lobby" ? Object.keys(s.seats).length : null,
     champion: s.champion ? s.seats[s.champion].alias : null,
   };
@@ -95,7 +101,7 @@ export function publicView(s, crowd) {
     seats: order.map((id, i) => {
       const x = s.seats[id];
       const hearts = hidden ? s.waveHearts[i] : x.status === "in" ? x.hearts : 0;
-      return { id, slot: i + 1, alias: x.alias, hearts, playing: hearts > 0 };
+      return { id, slot: i + 1, alias: x.alias, hearts, playing: hearts > 0, noSpotlight: x.noSpotlight === true };
     }),
     bracket: s.draw.order ? bracket(s) : [],
     draw: { commit: s.draw.commit, seed: s.draw.order ? s.draw.seed : null, phrase: s.draw.phrase, roster: s.draw.roster || null, order: s.draw.order },
@@ -145,7 +151,8 @@ export function playerView(s, seat, crowd, { compact = false } = {}) {
     // The large-field seat socket carries its own draw path. The full field,
     // polls and draw proof stay in the public room, off the per-move hot path.
     ...(compact ? { ...eventInfo(s), bracket: bracket(s, new Set(mine.map(m => m.node))) } : publicView(s, crowd)),
-    me: { id: seat, alias: me.alias, hearts: ["in", "lobby"].includes(me.status) ? me.hearts : 0, status: me.status, ready: me.ready, breathers: me.breathers },
+    me: { id: seat, alias: me.alias, hearts: ["in", "lobby"].includes(me.status) ? me.hearts : 0, status: me.status,
+      ready: me.ready, breathers: me.breathers, noSpotlight: me.noSpotlight === true },
     next,
     board: next.game ? boardFor(s.games[next.game], seat, s) : null,
     matches: mine.map((m) => ({

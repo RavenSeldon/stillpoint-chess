@@ -147,12 +147,19 @@ function updatePlayers(seats) {
 function onChange(state, events, actor) {
   if (!arena) return;
   if (events.some(e => e.type === "event.created")) twitch.resetEvent(state.id);
-  ballot.sync(state);
-  twitch?.cancelUnless(state.show);
+
   const e = events.length === 1 ? events[0] : null;
   if (e?.type === "game.move") {
     const g = state.games[e.game];
     return updatePlayers(new Set([g.w, g.b]));
+  }
+  ballot.sync(state);
+  twitch?.cancelUnless(state.show);
+  const privacy=events.some(e=>e.type==="seat.privacy" && e.noSpotlight);
+  if (privacy) {
+    twitch?.cancelWave();
+    // Don't wait behind a one-second tally update for a withdrawn feature.
+    clearTimeout(watchTimer); watchTimer=null;
   }
   if (compact(state)) {
     // A lobby readiness toggle has no emitted game event. Board check-ins,
@@ -176,7 +183,7 @@ function onChange(state, events, actor) {
     updatePlayers();
     queueMicrotask(() => { for (const ws of rooms.desk) pushTo(ws); });
   }
-  later();
+  later(privacy ? 0 : 250);
   for (const event of events) announce(state, event);
 }
 
@@ -192,7 +199,7 @@ function announce(s, e) {
     const remain = v.seats.filter(p=>p.playing).length;
     const start = e.type === "wave.opened" ? "Wave "+e.wave+" opens in about "+minutes(e.startsAt)+" min." :
       "The bracket is saved for wave "+(e.wave+1)+".";
-    const call = e.type === "wave.opened" && compact(s) ? "Nominate a story with !thread "+Math.min(42,v.seats.length)+" or visit " : "Follow the field at ";
+    const call = e.type === "wave.opened" && compact(s) ? "Nominate with !thread and a seat number, or visit " : "Follow the field at ";
     twitch.say(caption + remain + " remain. "+start+" "+call+link(), "wave");
   }
   if (e.type === "event.finished") twitch.say(e.champion ? `Seat ${s.draw.order.indexOf(e.champion) + 1} is the last board standing. Thank you to everyone who played, watched or lurked.` : "The event has ended without a champion. Thank you to everyone who came.", "wave");
@@ -268,7 +275,7 @@ const API = {
     if (b.rules !== true) throw new Refused("rules", "Please confirm that you've read the player rules.");
     if (entry === "invite" && typeof b.code !== "string") throw new Refused("invite", "This event is by invitation. Please enter your code.");
     const seat = randomBytes(5).toString("hex"), tk = token();
-    arena.run({ type: "join", seat, alias: b.alias }, SYSTEM, {
+    arena.run({ type: "join", seat, alias: b.alias, noSpotlight:b.noSpotlight === true }, SYSTEM, {
       invite: entry === "invite" ? { code: b.code.trim(), seat } : undefined,
       session: { token: tk, role: "player", arena: arena.state.id, seat },
     });
