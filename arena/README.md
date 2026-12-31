@@ -4,11 +4,17 @@ A free 1v1 chess battle royale. One hundred players open on fifty boards. Everyo
 
 **[Run the live playtest](PLAYTEST.md)** · [Full tournament plan](THE-HUNDRED.md) · [Four-player warm-up](OPENING-NIGHT.md) · [Artwork](ART-DIRECTION.md) · [Licences](THIRD_PARTY_NOTICES.md)
 
+[Open the scripted rehearsal](https://ravenseldon.github.io/stillpoint-chess/arena/?v=red-thread-1#thread) · [Matching source](https://ravenseldon.github.io/stillpoint-chess/arena/source.zip?v=red-thread-1)
+
+GitHub Pages serves only the browser rehearsal, added after the trainer generates its offline manifest. The invitation server, player records, Twitch connection and staff desk stay separate. Use a new version query when publishing a changed rehearsal so a previously cached copy cannot mask the update.
+
 ## Red Thread
 
 **Pick a number in the opener. Come back for wave two.** On the public field, inspect any seat and choose **Tie to seat**. The route stays in this browser, separate from a public seat link. After a confirmed second loss, **Carry** offers the opponent who won. The choice is yours. Inspecting other players never breaks the tie. **Release** clears the saved thread. Private browsing or file restrictions can limit persistence.
 
-**Still Here** is the wave-two reveal. It shows exactly who won a played match on one remaining heart, after the entire wave and its reviews clear. With 100 players and ordinary decisive results, that’s 25 numbers. Pick any of them on the web to see their two results. If nobody qualifies, the usual recap plays. The host can pin the room’s story and replay the latest settled wave on the overlay. A vote or a study already on air stays there until the host switches.
+**Keep me out of the spotlight** is available at entry and under **My seat → Stream privacy** for large fields. It clears existing nominations, pins, offers and consents for this seat. Automatic pairings skip the player. The numbered field, aggregate comeback count, public results, champion and private following remain available. Prior streams may have been recorded. Turning the spotlight back on does not restore previous sharing permissions.
+
+**Still Here** is the wave-two reveal. It counts every player who won a played match on one remaining heart, after the entire wave and its reviews clear. With 100 players and ordinary decisive results, that’s 25 wins. Only eligible seats appear in the stream’s feature grid. Pick any of them on the web to see their two results. If nobody qualifies, the usual recap plays. The host can pin the room’s story and replay the latest settled wave on the overlay. A vote or a study already on air stays there until the host switches.
 
 **Room Encore** lets the audience choose a position from two to four player offers. Both players must consent, the wave must be public, and the host must select the offers. A leading position with at least one vote can be revealed as Encore. The host breaks ties. Withdrawing consent takes the affected segment off air. A regular study vote remains available even without offers.
 
@@ -72,7 +78,7 @@ The optional bridge is for a single channel. Browser play, votes, recovery and t
 
 Seat lookups are grouped for up to eight distinct seats. Bigger bursts get one searchable field link. The default interval is 30 seconds. Replies expire after 45 seconds or at an event change, and current show prompts take priority. In listening-only mode the bridge still accepts votes, ideas and nominations. Use the website for lookups.
 
-One choice per browser identity or Twitch account counts, with the latest choice replacing the previous one. A person can participate on both channels. The opening nomination runs across both waves, then resets each wave. Equal nominations favour the lower seat unless the host pins a story. Nominations, unpinned room picks, votes and suggestions are held in memory. After a server restart, ask again. A host pin and the released recap persist. All audience actions affect presentation only. Twitch messages are public.
+One choice per browser identity or Twitch account counts, with the latest choice replacing the previous one. A person can participate on both channels. The opening nomination runs across both waves, then resets each wave. Automatic selection needs three distinct browser or Twitch identities for the same eligible seat. Below that threshold the stream rotates eligible pairings. Ties favour the lower seat. A host can pin an eligible seat at any time. Nominations, unpinned room picks, votes and suggestions are held in memory. After a server restart, ask again. A host pin and the released recap persist. All audience actions affect presentation only. Twitch messages are public.
 
 ### What the room sees while people play
 
@@ -97,6 +103,7 @@ npm test
 npm run test:browser
 npm run test:audience
 npm run test:thread
+npm run test:privacy
 npm run playtest
 npm run test:load -- 100 100
 npm run test:load -- 128 100

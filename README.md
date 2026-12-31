@@ -6,6 +6,8 @@ Stillpoint is a private, local-first chess training web app for desktop and mobi
 
 ## Multiplayer playtest
 
+[Try wave two](https://ravenseldon.github.io/stillpoint-chess/arena/?v=red-thread-1#thread) in a scripted 100-seat rehearsal. It runs in your browser and takes no entries. [Download the matching source](https://ravenseldon.github.io/stillpoint-chess/arena/source.zip?v=red-thread-1).
+
 [The Hundred](arena/README.md) runs as a separate tournament server with its own install, origin, data directory and [live playtest guide](arena/PLAYTEST.md). First Light works offline without it. You can bring a completed game into Play by copying its PGN.
 
 ## Run locally
