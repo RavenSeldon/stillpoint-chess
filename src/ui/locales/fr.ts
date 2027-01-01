@@ -4,6 +4,9 @@ import type { LocaleDictionary } from "../localization.js";
 
 export const french: LocaleDictionary = {
   exact: {
+    "Copy PGN": "Copier le PGN",
+    "Game copied as PGN.": "Partie copiée au format PGN.",
+    "Clipboard unavailable. Save the game with Export PGN.": "Presse-papiers indisponible. Utilisez le bouton d’export PGN pour enregistrer la partie.",
     "APPEARANCE": "APPARENCE",
     "Make room for focus": "Faire place à la concentration",
     "Reading type": "Typographie de lecture",
@@ -402,7 +405,7 @@ export const french: LocaleDictionary = {
     "Built to tell the truth": "Conçu pour dire la vérité",
     "This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.": "Cette version utilise des règles d’échecs éprouvées et une véritable analyse Stockfish locale. Son parcours est explicable et limité aux données, sans prétendre mesurer le niveau de façon calibrée.",
     "Included": "Inclus",
-    "Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.": "Recommandations adaptatives, historique daté, six niveaux Stockfish, coach en direct, tournants d’analyse, SRS d’ouvertures, quatre exercices visuels, parties classiques, finales, banque d’erreurs, sauvegarde/restauration, cinq thèmes et cache hors ligne complet.",
+    "Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, six colour themes, and a complete offline asset cache.": "Recommandations adaptatives, historique daté, six niveaux Stockfish, coach en direct, tournants d’analyse, SRS d’ouvertures, quatre exercices visuels, parties classiques, finales, banque d’erreurs, sauvegarde/restauration, six thèmes et cache hors ligne complet.",
     "Still bounded": "Limites actuelles",
     "Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.": "Les ouvertures forment un répertoire de départ ; les séquences entraînent le rappel plutôt que des tactiques certifiées ; les finales ont des objectifs sans prétention de tablebase ; les analyses portent sur vos coups, pas sur chaque réponse du moteur.",
     "Beginner guidance enabled": "Guide du débutant activé",

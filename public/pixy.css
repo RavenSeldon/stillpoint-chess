@@ -1,0 +1,33 @@
+/* A single board, a six-star index and one suggestion at a time. */
+#pixy-study {
+  display:grid;
+  grid-template-columns:minmax(0,1.28fr) minmax(278px,1fr);
+  align-items:start;
+  gap:clamp(18px,3vw,38px);
+}
+#pixy-study .pixy-play { min-width:0; width:min(100%, max(340px, 65svh)); justify-self:center }
+#pixy-study .pixy-card { min-width:0; overflow-wrap:anywhere }
+#pixy-study .pixy-keys { margin:10px 0 0; color:var(--muted); line-height:1.55 }
+#pixy-study .pixy-track { display:flex; align-items:center; justify-content:space-between; position:relative; margin:4px 6px 24px }
+#pixy-study .pixy-track::before { content:""; position:absolute; height:1px; width:100%; background:var(--line) }
+#pixy-study .pixy-track i { position:relative; background:var(--muted); width:6px; height:6px; transform:rotate(45deg) }
+#pixy-study .pixy-track .current { background:var(--accent); box-shadow:0 0 12px var(--accent); outline:1px solid var(--accent); outline-offset:4px }
+#pixy-study #pixy-name { font-size:clamp(26px,2.8vw,40px); margin:6px 0 12px }
+#pixy-study #pixy-message { font:500 1em/1.5 var(--font-ui); color:var(--text); margin:0 }
+#pixy-study #pixy-note { margin:12px 0 0; max-width:42ch; line-height:1.55 }
+#pixy-study #pixy-note:empty, #pixy-study [hidden] { display:none }
+#pixy-study .pixy-actions, #pixy-study .pixy-nav { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px }
+#pixy-study .pixy-actions .btn { flex:1; border-color:var(--accent); color:var(--accent) }
+#pixy-study .pixy-nav { border-top:1px solid var(--line); padding-top:14px; justify-content:space-between }
+#pixy-study .pixy-nav .btn { border:0; background:transparent; padding:8px 4px; color:var(--text) }
+#pixy-study .pixy-nav .btn:hover { color:var(--accent); text-decoration:underline; text-underline-offset:.3em }
+#pixy-study .btn { font-size:.92em }
+#pixy-study .promotion-choices { width:min(90%, 320px); gap:6px }
+#pixy-study .promotion-choice { width:calc((100% - 18px) / 4) }
+@media (max-width:800px) {
+  #pixy-study { grid-template-columns:minmax(0,1fr); gap:14px }
+  #pixy-study .pixy-card { width:min(100%, max(340px, 65svh)); justify-self:center; padding:18px }
+  #pixy-study .pixy-keys { display:none }
+  #pixy-study .pixy-track { margin:4px 6px 18px }
+  #pixy-study .pixy-nav { margin-top:12px; padding-top:8px }
+}

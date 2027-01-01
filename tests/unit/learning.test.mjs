@@ -150,7 +150,11 @@ test("new opening events do not duplicate aggregate SRS evidence", () => {
   assert.equal(scoreWith, scoreWithout);
 });
 
-test("five themes and legacy preferences migrate; learning history validates", () => {
+test("Red Light is the default for a fresh profile", () => {
+  assert.equal(freshState().settings.theme, "redlight");
+});
+
+test("all six themes and legacy preferences survive import with learning history", () => {
   for (const theme of themeIds) {
     const state = freshState();
     state.settings.theme = theme;

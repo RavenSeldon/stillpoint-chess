@@ -1,0 +1,79 @@
+import type { LessonLanguage } from "../core/learning/languages.js";
+
+export const redCopy = {
+  en: {
+    quiet: "Quiet view", show: "Show artwork", use: "Use Red Light", menu: "Menu",
+    pixy: "Pixy Studies", intro: "Six skies. Find mate in one move.", goal: "Six mates in one",
+    dojo: "Learn a line", masters: "Replay a classic", gallery: "Explore", series: "Galactic Pixy Chess",
+  },
+  zh: {
+    quiet: "清静模式", show: "显示插画", use: "使用红光主题", menu: "菜单",
+    pixy: "Pixy 棋题", intro: "六片星空，一步将死。", goal: "六道一步杀",
+    dojo: "练习开局", masters: "重温经典", gallery: "探索", series: "星河 Pixy 国际象棋",
+  },
+  fr: {
+    quiet: "Vue sobre", show: "Afficher les illustrations", use: "Activer Red Light", menu: "Menu",
+    pixy: "Études de Pixy", intro: "Six ciels. Faites mat en un coup.", goal: "Six mats en un coup",
+    dojo: "Apprendre une ligne", masters: "Rejouer un classique", gallery: "Explorer", series: "Échecs galactiques Pixy",
+  },
+  nl: {
+    quiet: "Rustige weergave", show: "Toon illustraties", use: "Red Light kiezen", menu: "Menu",
+    pixy: "Pixy-studies", intro: "Zes sterrenhemels. Zet mat in één zet.", goal: "Zes keer mat in één",
+    dojo: "Leer een variant", masters: "Speel een klassieker na", gallery: "Ontdek", series: "Galactisch Pixy-schaak",
+  },
+} as const;
+
+const paths: Record<string, string> = {
+  today: "M2 17h20M6 21h12M5 14a7 7 0 0 1 14 0M12 2v2M3 6l2 2m14 0 2-2M2 13h1m18 0h1",
+  path: "M6 20h3c6 0 6-8 0-8H8c-5 0-5-8 0-8h4M17 1l1.6 3.6L22 6l-3.4 1.4L17 11l-1.5-3.6L12 6l3.5-1.4Z M6 20a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  course: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  play: "M5 18c0-5 5-4 6-9l-5 3-3-3 6-5V2c8 0 11 6 10 16ZM4 21h16M9 7h.4",
+  pixy: "M11 12Q10 5 2 4q1 7 9 8zM13 12q1-7 9-8-1 7-9 8zM10 14q-6 0-6 6 6-1 6-6zM14 14q6 0 6 6-6-1-6-6zM12 10v6M12 2v3m-1.5-1.5h3",
+  openings: "M2 4q10 3 20 0M3 10h18M7 6l-1 15M17 6l1 15M12 6v4M4 21h4m8 0h4",
+  visualize: "M1.5 12Q12 -3 22.5 12 12 27 1.5 12ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  endgames: "M5 21h14M6 18l3-6H7m10 0h-2l3 6H6M9 12a5 5 0 1 1 6 0",
+  blunders: "M3 4v6h6M3.5 10a9 9 0 1 1 1 8M12 7v6l3 2",
+  masters: "M5 17 2 6l6 5 4-8 4 8 6-5-3 11ZM6 21h12",
+  settings: "M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  arrow: "M3 12h17m-7-7 7 7-7 7",
+  moon: "M19 16A10 10 0 0 1 8 3a9.5 9.5 0 1 0 11 13ZM17 2v7m-3.5-3.5h7",
+  star: "M12 1Q12 12 1 12q11 0 11 11 0-11 11-11Q12 12 12 1Z",
+  menu: "M3 6h18M3 12h18M3 18h18",
+};
+export function emblem(id: string) {
+  return `<svg class="rl-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
+}
+
+// A display preference, independent of saved games and learning evidence.
+const artKey = "stillpoint.first-light.quiet-art";
+export function quietArt() {
+  try { return localStorage.getItem(artKey) === "yes"; } catch { return false; }
+}
+export function setQuietArt(quiet: boolean) {
+  try { localStorage.setItem(artKey, quiet ? "yes" : "no"); } catch { /* This tab still changes. */ }
+}
+export function artSwitch(language: LessonLanguage, quiet: boolean) {
+  const copy = redCopy[language];
+  return `<button type="button" id="quiet-art" translate="no">${emblem(quiet ? "today" : "moon")}<span>${quiet ? copy.show : copy.quiet}</span></button>`;
+}
+export function redHeading(language: LessonLanguage, quiet: boolean, red: boolean, heading: string, play: string) {
+  const copy = redCopy[language];
+  return `<header class="red-hero">
+    <div class="red-identity">
+      <div class="red-edition" translate="no"><i></i>First Light 2<i></i></div>
+      <div class="red-title" translate="no">Red <em>Light</em></div>
+      <div class="red-series" translate="no">${emblem("pixy")}${copy.series}</div>
+      <h1>${heading}</h1>
+      <div class="red-actions"><button type="button" class="btn primary" data-portal="play">${play}${emblem("arrow")}</button>
+      ${red ? "" : `<button type="button" id="try-redlight" class="btn" translate="no">${emblem("star")}${copy.use}</button>`}</div>
+    </div>${artSwitch(language,quiet)}
+  </header>`;
+}
+export function portals(language: LessonLanguage) {
+  const copy = redCopy[language];
+  const rooms = [["pixy",copy.pixy,copy.goal],["openings","Opening Dojo",copy.dojo],["masters","Master Games",copy.masters]];
+  return `<section class="red-rooms" aria-label="${copy.gallery}">${rooms.map(([id,title,desc]) =>
+    `<button class="red-portal" type="button" data-portal="${id}">
+      <span><strong>${title}</strong><small translate="no">${desc}</small></span>${emblem("arrow")}
+    </button>`).join("")}</section>`;
+}

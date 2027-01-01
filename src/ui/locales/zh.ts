@@ -4,6 +4,9 @@ import type { LocaleDictionary } from "../localization.js";
 
 export const chinese: LocaleDictionary = {
   exact: {
+    "Copy PGN": "复制 PGN",
+    "Game copied as PGN.": "已复制 PGN 棋谱。",
+    "Clipboard unavailable. Save the game with Export PGN.": "无法使用剪贴板。请选择“导出 PGN”保存棋谱。",
     "APPEARANCE": "外观",
     "Make room for focus": "为专注留白",
     "Reading type": "阅读字体",
@@ -402,7 +405,7 @@ export const chinese: LocaleDictionary = {
     "Built to tell the truth": "为如實而构建",
     "This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.": "本版本采用成熟的国际象棋规则与真实的本地 Stockfish 分析。学习路径可解释且受证据约束，并不宣称提供经过校准的棋力测量。",
     "Included": "已包含",
-    "Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.": "自适应练习建议、带时间戳的学习记录、六档 Stockfish、实时教练、复盘转折点、开局 SRS、四种视觉练习、古典对局、残局、错着库、备份/恢复、五种配色主题，以及完整的离线资源缓存。",
+    "Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, six colour themes, and a complete offline asset cache.": "自适应练习建议、带时间戳的学习记录、六档 Stockfish、实时教练、复盘转折点、开局 SRS、四种视觉练习、古典对局、残局、错着库、备份/恢复、六种配色主题，以及完整的离线资源缓存。",
     "Still bounded": "仍有边界",
     "Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.": "开局内容仅为入门开局库；计算序列训练开局回忆而非认证战术；残局采用目标导向练习，不作残局库断言；复盘分析你的着法，而不是每一步引擎应着。",
     "Beginner guidance enabled": "新手引导已开启",

@@ -21,7 +21,7 @@ import { positionIdentity, type ExposureSource, type PositionExposure } from "..
 import { tacticPatterns, type TacticPattern } from "../learning/patterns.js";
 import { MAX_MATCH_MEMORIES, validateMatchMemories, type MatchMemory } from "../coach/review.js";
 
-export const themeIds = ["indigo", "paper", "forest", "ember", "cosmos"] as const;
+export const themeIds = ["redlight", "indigo", "paper", "forest", "ember", "cosmos"] as const;
 export type Theme = typeof themeIds[number];
 export const learningAreas = ["play", "openings", "tactics", "visualization", "calculation", "endgames", "study"] as const;
 export type LearningArea = typeof learningAreas[number];
@@ -162,7 +162,7 @@ export function freshState(): SaveState {
     lessonCompletions: {},
     practiceSkips: [],
     stats: { coordinateBest: 0, colorCorrect: 0, colorAttempts: 0, knightSolved: 0, calcSolved: 0, masterSolved: 0 },
-    settings: { theme: "indigo", typography: "fraunces", coords: true, sound: false, guidance: true, language: "en", largeText: false, reduceMotion: false },
+    settings: { theme: "redlight", typography: "fraunces", coords: true, sound: false, guidance: true, language: "en", largeText: false, reduceMotion: false },
   };
 }
 

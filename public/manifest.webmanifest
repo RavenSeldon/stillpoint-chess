@@ -1,5 +1,5 @@
 {
-  "name": "Stillpoint: First Light",
+  "name": "Stillpoint · First Light 2: Red Light · Galactic Pixy Chess",
   "short_name": "Stillpoint Chess",
   "description": "Private, offline-first chess training",
   "id": "./",
@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#10090f",
+  "theme_color": "#10090f",
   "icons": [
     {"src":"./icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
     {"src":"./icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},

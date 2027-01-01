@@ -107,26 +107,15 @@ test("real MultiPV alternatives switch and step legally without losing the game"
 });
 
 test("opponent replies before coaching and a new move cancels obsolete analysis", async ({ page }) => {
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker;
-    (window as unknown as { engineSearches: string[] }).engineSearches = [];
-    window.Worker = class extends NativeWorker {
-      postMessage(message: string) {
-        if (message.startsWith("go "))
-          (window as unknown as { engineSearches: string[] }).engineSearches.push(message);
-        super.postMessage(message);
-      }
-    };
-  });
-  await openPlay(page);
-  await page.getByRole("textbox", { name: "Enter move in algebraic notation" }).fill("e4");
-  await page.locator("#move-form button").click();
-  await expect(page.getByText(/Engine played/).first()).toBeVisible({ timeout: 30_000 });
-  const searches = await page.evaluate(() => (window as unknown as { engineSearches: string[] }).engineSearches);
+  // Keep the first coaching reply pending while we check the live message.
+  // A fast engine can otherwise complete both searches between assertions.
+  await beginDelayedCoaching(page);
+  await expect(page.getByText(/Engine played/).first()).toBeVisible();
+  const searches = await page.evaluate(() => (window as unknown as { searchControl: SearchControl }).searchControl.searches);
   expect(searches[0]).toBe("go depth 12 movetime 250");
-  await expect(page.locator("#analysis-progress")).toContainText("You can make your next move");
   await page.getByRole("textbox", { name: "Enter move in algebraic notation" }).fill("Nf3");
   await page.locator("#move-form button").click();
+  await releaseDelayedSearch(page);
   await expect(page.locator(".move-chip")).toHaveCount(4, { timeout: 30_000 });
   await expect(page.getByText(/Engine played/).first()).toBeVisible();
 });

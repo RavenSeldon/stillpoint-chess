@@ -52,6 +52,8 @@ import {
   type TransferPuzzle,
 } from "../data/content.js";
 import { classifyPattern, patternLabels } from "../core/learning/patterns.js";
+import { redCopy, emblem, quietArt, setQuietArt, artSwitch, redHeading, portals } from "./redlight.js";
+import { mountPixy } from "./pixy.js";
 import { BoardView, type BlindTier } from "./board.js";
 import { SiteLocalizer, rememberLanguage, translateText } from "./localization.js";
 import { CourseController } from "./course.js";
@@ -85,18 +87,20 @@ function parseTime(value: string) {
   return { remaining: [minutes * 60, minutes * 60], inc };
 }
 const nav = [
-  ["today", "Today", "☼"],
-  ["path", "Learning Path", "✦"],
-  ["course", "Lessons", "♧"],
-  ["play", "Play", "♞"],
-  ["openings", "Opening Dojo", "◇"],
-  ["visualize", "Visualization", "◎"],
-  ["endgames", "Endgames", "♙"],
-  ["blunders", "Blunder Bank", "↺"],
-  ["masters", "Master Games", "♛"],
-  ["settings", "Data & Privacy", "⚙"],
+  ["today", "Today"],
+  ["path", "Learning Path"],
+  ["course", "Lessons"],
+  ["play", "Play"],
+  ["pixy", "Pixy Studies"],
+  ["openings", "Opening Dojo"],
+  ["visualize", "Visualization"],
+  ["endgames", "Endgames"],
+  ["blunders", "Blunder Bank"],
+  ["masters", "Master Games"],
+  ["settings", "Data & Privacy"],
 ] as const;
 const themeColors: Record<Theme, string> = {
+  redlight: "#10090f",
   indigo: "#000000",
   paper: "#f1f0ed",
   forest: "#101b18",
@@ -548,6 +552,7 @@ export class App {
     }
     this.view = view;
     this.render();
+    window.scrollTo({ top: 0, behavior: "instant" });
     if (view === "openings") this.autoplayOpening();
     $("main-content")?.classList.add("view-enter");
     const navigation = document.querySelector<HTMLElement>(".navigation nav");
@@ -663,9 +668,11 @@ export class App {
       return lessonCopy[language].genericBlunder;
     }
   }
+  private quietArtwork = quietArt();
   private applyTheme() {
     const settings = this.state.settings;
     document.body.dataset.theme = settings.theme;
+    document.body.dataset.art = this.quietArtwork ? "quiet" : "full";
     document.body.dataset.typography = settings.typography;
     document.body.dataset.textSize = settings.largeText ? "large" : "standard";
     document.body.dataset.motion = settings.reduceMotion ? "reduce" : "system";
@@ -677,13 +684,62 @@ export class App {
     const restoreId = activeElement?.id || null;
     const restoreSquare = activeElement?.dataset?.square || null;
     this.applyTheme();
-    const active = nav.find((n) => n[0] === this.view);
-    this.root.innerHTML = `<div class="app-shell"><aside class="navigation"><div class="brand"><div class="brand-symbol" lang="zh" aria-hidden="true">道</div><div><div class="brand-title">Stillpoint<span aria-hidden="true">.</span></div><div class="brand-subtitle">FIRST LIGHT</div></div><ben-music compact></ben-music><div class="brand-canon" aria-hidden="true"><span lang="sa-Latn">VĪRYA</span><span lang="zh">如實 · 愛 · 不二</span></div></div><div class="nav-caption">YOUR PRACTICE</div><nav aria-label="Main navigation">${nav.map(([id, label, glyph]) => `<button class="nav-link ${id === this.view ? "active" : ""}" data-view="${id}" type="button" ${id === this.view ? 'aria-current="page"' : ""}><span class="nav-glyph" aria-hidden="true">${glyph}</span><span class="nav-label">${id === "course" ? esc(courseCopy[this.state.settings.language].nav) : label}</span></button>`).join("")}</nav><div class="nav-bottom"><span class="canon-label" lang="sa-Latn">VĪRYA</span><div class="practice-line" lang="zh">如實 · 道 · 愛 · 不二</div><small><span lang="grc">ἀλήθεια</span> · Truth on the board.<br>Progress stays on this device.</small></div></aside><main id="main-content" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main><div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div></div>`;
-    document
-      .querySelectorAll<HTMLButtonElement>("[data-view]")
-      .forEach((b) =>
-        b.addEventListener("click", () => this.switchView(b.dataset.view!)),
-      );
+    const lang = this.state.settings.language;
+    const copy = redCopy[lang];
+    const buttons = nav.map(([id, label]) => {
+      const title = id === "course" ? courseCopy[lang].nav : id === "pixy" ? copy.pixy : label;
+      const active = id === this.view;
+      return `<button class="nav-link ${active ? "active" : ""}" data-view="${id}" type="button" ${active ? 'aria-current="page"' : ""}>
+        <span class="nav-glyph" aria-hidden="true">${emblem(id)}</span><span class="nav-label">${esc(title)}</span></button>`;
+    });
+    this.root.innerHTML = `<div class="app-shell">
+      <aside class="navigation">
+        <div class="brand">
+          <div class="brand-symbol" lang="zh" aria-hidden="true">道</div>
+          <div><div class="brand-title">Stillpoint<span aria-hidden="true">.</span></div><div class="brand-subtitle" translate="no">FIRST LIGHT 2</div></div>
+          <ben-music compact></ben-music>
+          <button id="all-rooms" aria-expanded="false" aria-controls="rooms" aria-label="${copy.menu}" type="button">${emblem("menu")}</button>
+        </div>
+        <div class="nav-caption">YOUR PRACTICE</div>
+        <nav id="rooms" aria-label="Main navigation">${buttons.join("")}</nav>
+        <div class="nav-bottom">
+          <span class="canon-label" lang="sa-Latn">VĪRYA</span>
+          <div class="practice-line" lang="zh">如實 · 道 · 愛 · 不二</div>
+          <small><span lang="grc">ἀλήθεια</span> · Truth on the board.<br>Progress stays on this device.</small>
+        </div>
+      </aside>
+      <main id="main-content" data-room="${this.view}" class="main-content" tabindex="-1">${this.practiceSessionHtml()}${this.renderMain()}</main>
+      <div id="live" class="sr-only" aria-live="polite" aria-atomic="true">${esc(this.announcements)}</div>
+    </div>`;
+    const menu = $("all-rooms")!;
+    const expandMenu = (open: boolean) => {
+      $("rooms")!.classList.toggle("expanded", open);
+      menu.setAttribute("aria-expanded", String(open));
+    };
+    menu.onclick = () => expandMenu(menu.getAttribute("aria-expanded") !== "true");
+    menu.closest("aside")!.onkeydown = (event) => {
+      if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+        expandMenu(false);
+        menu.focus();
+      }
+    };
+    this.root.querySelectorAll<HTMLButtonElement>("[data-view], [data-portal]").forEach((button) => {
+      button.onclick = () => {
+        expandMenu(false);
+        this.switchView(button.dataset.view || button.dataset.portal!);
+      };
+    });
+    this.bind("quiet-art", () => {
+      this.quietArtwork = !this.quietArtwork;
+      setQuietArt(this.quietArtwork);
+      this.render();
+    });
+    this.bind("try-redlight", () => {
+      this.state.settings.theme = "redlight";
+      this.saveSoon();
+      this.render();
+      $("quiet-art")?.focus({ preventScroll: true });
+    });
     document.querySelectorAll<HTMLButtonElement>("[data-guidance-off]").forEach((button) => {
       button.addEventListener("click", () => {
         this.state.settings.guidance = false;
@@ -696,6 +752,9 @@ export class App {
     switch (this.view) {
       case "today":
         this.wireToday();
+        break;
+      case "pixy":
+        mountPixy($("pixy-study")!, lang, this.state.settings.coords);
         break;
       case "path":
         this.wirePath();
@@ -734,6 +793,11 @@ export class App {
     switch (this.view) {
       case "today":
         return this.todayHtml();
+      case "pixy": {
+        const copy = redCopy[this.state.settings.language];
+        return `<div class="workspace-heading"><div translate="no"><span class="overline">${copy.series}</span>
+          <h1>${copy.pixy}</h1><p>${copy.intro}</p></div></div><div id="pixy-study"></div>`;
+      }
       case "path":
         return this.pathHtml();
       case "course":
@@ -852,9 +916,21 @@ export class App {
     const durations = ([5, 15, 30, "open"] as PracticeDuration[])
       .map((id) => `<option value="${id}" ${id === duration ? "selected" : ""}>${esc(copy.durations[String(id)])}</option>`).join("");
     const progress = session && current ? practiceText(copy.progress, { current: session.currentIndex + 1, total: session.activities.length, duration: copy.durations[String(duration)] }) : "";
-    return `<div class="workspace-heading"><div><span class="overline">${esc(copy.eyebrow)}</span><h1>${esc(copy.heading)}</h1><p>${esc(copy.intro)}</p></div><span class="current-mode">${esc(copy.privacy)} <span class="status-dot"></span></span></div>
+    const { language, theme } = this.state.settings;
+    return `${redHeading(language, this.quietArtwork, theme === "redlight", esc(copy.heading), esc(copy.free))}
+      <div class="today-strip"><span class="overline">${esc(copy.eyebrow)}</span><i></i>
+        <span class="current-mode"><span class="status-dot"></span>${esc(copy.privacy)}</span></div>
       <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label><select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label><select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
-      <aside class="today-details" aria-labelledby="today-details-title"><h2 id="today-details-title">${esc(copy.glance)}</h2><div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>${esc(copy.weeklyActivities)}</span></div><div><b>${dueLines}</b><span>${esc(copy.dueOpeningLines)}</span></div></div><p>${esc(profile.recordedAttempts ? copy.evidenceDetail : copy.baselineDetail)}</p><div class="today-links"><button class="btn" type="button" data-view="play">${esc(copy.free)}</button><button class="btn" type="button" data-view="path">${esc(copy.path)}</button></div><p class="helper">${esc(copy.backupReminder)}</p><div class="practice-emblem" aria-hidden="true"><svg viewBox="0 0 240 144" fill="none"><path class="emblem-grid" d="M72 24v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96m12-96v96M72 24h96M72 36h96M72 48h96M72 60h96M72 72h96M72 84h96M72 96h96M72 108h96M72 120h96"/><circle cx="120" cy="72" r="55"/><ellipse cx="120" cy="72" rx="92" ry="30" transform="rotate(-24 120 72)"/><path d="M120 60v24m-12-12h24"/><circle class="emblem-star" cx="120" cy="72" r="3"/><circle class="emblem-star" cx="197" cy="42" r="3"/><circle class="emblem-star" cx="65" cy="72" r="2"/></svg><span lang="grc">ἀλήθεια</span></div></aside></div>`;
+      ${portals(language)}</div>
+      <aside class="today-details" aria-labelledby="today-details-title">
+        <div><h2 id="today-details-title">${esc(copy.glance)}</h2>
+          <p>${esc(profile.recordedAttempts ? copy.evidenceDetail : copy.baselineDetail)}</p>
+          <div class="today-links"><button class="btn" type="button" data-view="path">${esc(copy.path)}</button></div>
+        </div>
+        <div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>${esc(copy.weeklyActivities)}</span></div>
+          <div><b>${dueLines}</b><span>${esc(copy.dueOpeningLines)}</span></div></div>
+        <p class="helper">${esc(copy.backupReminder)}</p>
+      </aside>`;
   }
 
   private async updatePractice(operation: (state: SaveState) => SaveState, notice = "") {
@@ -1185,7 +1261,7 @@ export class App {
    <label class="check-line"><input id="coach-toggle" type="checkbox" ${this.coach ? "checked" : ""}> Live coach · experimental search evaluation</label>`;
     const side = this.beginnerGuide() + this.panel(
       "Your table",
-      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}</div><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div id="play-feedback">${this.playFeedbackHtml()}</div>`,
+      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}${btn("copy-pgn", "Copy PGN")}</div><span id="copy-status" role="status" class="helper"></span><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div id="play-feedback">${this.playFeedbackHtml()}</div>`,
       "PRACTICE AGAINST THE ENGINE",
     );
     return this.layout(
@@ -1784,6 +1860,15 @@ export class App {
       this.gameResult = "1/2-1/2";
       this.finishGame("Draw claimed");
       this.render();
+    });
+    this.bind("copy-pgn", async () => {
+      const status = $("copy-status")!;
+      try {
+        await navigator.clipboard.writeText(this.game.pgn(this.gameResult || undefined));
+        status.textContent = "Game copied as PGN.";
+      } catch {
+        status.textContent = "Clipboard unavailable. Save the game with Export PGN.";
+      }
     });
     this.bind("export-pgn", () =>
       download(
@@ -3022,20 +3107,21 @@ export class App {
     const s = this.state;
     const summary = `<div class="metrics wide"><div><b>${s.games.length}</b><small>Saved games</small></div><div><b>${s.blunders.length}</b><small>Blunders</small></div><div><b>${openingSrsEntries(s.srs).length}</b><small>Trained lines</small></div></div>`;
     const themeOptions = ([
+      ["redlight", "Red Light"],
       ["indigo", "Neon Dao"],
       ["paper", "Lavender Paper"],
       ["forest", "Forest Quiet"],
       ["ember", "Ember Study"],
       ["cosmos", "Cosmic Aletheia"],
     ] as const).map(([id, label]) => `<option value="${id}" ${s.settings.theme === id ? "selected" : ""}>${label}</option>`).join("");
-    const appearance = `<section class="panel appearance-panel" aria-labelledby="appearance-title"><span class="overline">APPEARANCE</span><h2 id="appearance-title">Make room for focus</h2><div class="palette-preview" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select">${themeOptions}</select></div><div class="field-row"><label for="typography-select">Reading type</label><select id="typography-select"><option value="fraunces" ${s.settings.typography === "fraunces" ? "selected" : ""}>Fraunces · Gentle</option><option value="mono" ${s.settings.typography === "mono" ? "selected" : ""}>Space Mono · Precise</option></select></div><p class="type-preview">Attention, one move at a time.</p><p class="helper">Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.</p></section>`;
+    const appearance = `<section class="panel appearance-panel" aria-labelledby="appearance-title"><span class="overline">APPEARANCE</span><h2 id="appearance-title">Make room for focus</h2>${artSwitch(s.settings.language, this.quietArtwork)}<div class="palette-preview" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select">${themeOptions}</select></div><div class="field-row"><label for="typography-select">Reading type</label><select id="typography-select"><option value="fraunces" ${s.settings.typography === "fraunces" ? "selected" : ""}>Fraunces · Gentle</option><option value="mono" ${s.settings.typography === "mono" ? "selected" : ""}>Space Mono · Precise</option></select></div><p class="type-preview">Attention, one move at a time.</p><p class="helper">Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.</p></section>`;
     const panel = this.panel(
       "Your data stays here",
       `${summary}<p>No game, position, or learning signal is sent to an analysis service. Current results are stored in this browser’s IndexedDB; a temporary practice snapshot is kept in local storage for 10 minutes. Clearing browser storage or uninstalling may remove them; export a backup first.</p>
    <div class="button-row">${btn("export-backup", "Export JSON backup", "primary")}<label for="import-backup" class="btn">Import backup</label><input id="import-backup" class="sr-only" type="file" accept="application/json,.json"></div><p class="helper">Imports are validated before they replace or merge with current data.</p><div class="section-rule"></div>${this.languageControl("language-select")}${this.languagePreviewHtml()}<p class="helper" lang="${esc(languageTags[this.state.settings.language])}">${esc(scopeNotes[this.state.settings.language])}</p><label class="check-line"><input id="setting-coords" type="checkbox" ${s.settings.coords ? "checked" : ""}> Show board coordinates</label><label class="check-line"><input id="setting-guidance" type="checkbox" ${s.settings.guidance ? "checked" : ""}> Beginner guidance and plain-language move lessons</label><p class="helper">Turn guidance off to hide onboarding and extended explanations. Core controls, answers, engine reviews, and progress remain available.</p><label class="check-line"><input id="setting-large-text" type="checkbox" ${s.settings.largeText ? "checked" : ""}> Larger interface text</label><label class="check-line"><input id="setting-reduce-motion" type="checkbox" ${s.settings.reduceMotion ? "checked" : ""}> Reduce animations and smooth scrolling</label><div class="section-rule"></div>${btn("clear-data", "Clear all local progress", "danger")}<div class="section-rule"></div>${this.installHtml()}`,
       "PRIVACY BY DESIGN",
     );
-    return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${appearance}<div class="settings-data">${panel}</div><div class="panel settings-status"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
+    return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${appearance}<div class="settings-data">${panel}</div><div class="panel settings-status"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, six colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
   }
   private wireSettings() {
     this.bind("install-app", async () => {

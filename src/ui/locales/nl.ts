@@ -4,6 +4,9 @@ import type { LocaleDictionary } from "../localization.js";
 
 export const dutch: LocaleDictionary = {
   exact: {
+    "Copy PGN": "PGN kopiëren",
+    "Game copied as PGN.": "Partij gekopieerd als PGN.",
+    "Clipboard unavailable. Save the game with Export PGN.": "Klembord niet beschikbaar. Sla de partij op via PGN exporteren.",
     "APPEARANCE": "WEERGAVE",
     "Make room for focus": "Ruimte voor aandacht",
     "Reading type": "Leeslettertype",
@@ -402,7 +405,7 @@ export const dutch: LocaleDictionary = {
     "Built to tell the truth": "Gemaakt om de waarheid te vertellen",
     "This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.": "Deze versie gebruikt volwassen schaakregels en echte lokale Stockfish-analyse. Het leerpad is verklaarbaar en door bewijs begrensd, geen claim van gekalibreerde schaakmeting.",
     "Included": "Inbegrepen",
-    "Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, five colour themes, and a complete offline asset cache.": "Adaptieve oefenaanbevelingen, leergeschiedenis met tijdstempels, zes Stockfish-niveaus, livecoaching, analysekeerpunten, openings-SRS, vier visuele oefeningen, klassieke partijen, eindspelen, blunderbank, back-up/herstel, vijf kleurthema’s en volledige offline cache.",
+    "Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, six colour themes, and a complete offline asset cache.": "Adaptieve oefenaanbevelingen, leergeschiedenis met tijdstempels, zes Stockfish-niveaus, livecoaching, analysekeerpunten, openings-SRS, vier visuele oefeningen, klassieke partijen, eindspelen, blunderbank, back-up/herstel, zes kleurthema’s en volledige offline cache.",
     "Still bounded": "Nog begrensd",
     "Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.": "Openings vormen een startrepertoire; berekeningsreeksen trainen openingsgeheugen in plaats van gecertificeerde tactiek; eindspelen gebruiken doelgerichte oefening zonder tablebase-claims; analyses bekijken jouw zetten, niet elke engine-reactie.",
     "Beginner guidance enabled": "Beginnersbegeleiding ingeschakeld",

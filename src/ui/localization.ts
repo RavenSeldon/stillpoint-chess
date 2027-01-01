@@ -121,7 +121,7 @@ export function translateTree(root: Node, language: LessonLanguage) {
 
 export function translateDocument(language: LessonLanguage) {
   document.documentElement.lang = languageTags[language];
-  document.title = "Stillpoint: First Light";
+  document.title = "Stillpoint · First Light 2: Red Light · Galactic Pixy Chess";
   const description = "Stillpoint: private, offline-capable chess practice with local Stockfish analysis";
   document.querySelector('meta[name="description"]')?.setAttribute("content", translateText(description, language));
 }
