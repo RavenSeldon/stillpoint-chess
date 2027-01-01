@@ -11,6 +11,8 @@
     "test:unit": "npm run build && node --test tests/unit/*.test.mjs",
     "test:e2e": "playwright test",
     "test:pages": "node scripts/pages-smoke.mjs",
+    "artbook": "node scripts/artbook.mjs",
+    "test:artbook": "npm run artbook && node scripts/test-artbook.mjs",
     "test:static": "python3 scripts/static-smoke.py",
     "verify": "npm run test:unit && npm run test:static && npm run test:e2e"
   },

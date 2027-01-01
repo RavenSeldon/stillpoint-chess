@@ -21,6 +21,12 @@ Each of the six chess pieces gets one world. Follow the winged light from **Toda
 - A **dot** means a move, a **ring** means a capture and **corners** mark the last move. Discs and blindfold training deliberately withhold destination hints.
 - **Data & Privacy** also offers reading fonts and the full theme list. Settings stay on this device. Once the offline cache is ready, you can change all six themes offline.
 
+## Take the art book offline
+
+Download [Stillpoint • Six Worlds](https://github.com/RavenSeldon/stillpoint-chess/releases/download/first-light-2-six-worlds/Stillpoint-Six-Worlds.html) and open it in your browser. Each painting opens on its own. Use Previous and Next or the left and right arrow keys. Escape brings you back to the gallery.
+
+To reproduce the file from this checkout, run `npm run artbook`. The single file at `artifacts/Stillpoint-Six-Worlds.html` embeds all 24 illustrations, their descriptions, Fraunces and its licence. The separate download keeps a second copy of the pictures out of the trainer’s offline cache. With dependencies and Playwright’s Chromium and WebKit installed, `npm run test:artbook` rebuilds the file and checks it offline in both browsers.
+
 ## Artwork and source prompts
 
 Ben Amuwo directed the Galactic Pixy Chess expansion. OpenAI ImageGen generated the five new panoramas and five three-scene sheets. Each sheet was split into three WebP files for the practice rooms. [Red Light](RED-LIGHT.md) has the original four illustrations and prompts. The playing pieces are [Cburnett SVGs](../THIRD_PARTY_NOTICES.md).

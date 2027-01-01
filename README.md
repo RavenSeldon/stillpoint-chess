@@ -10,6 +10,8 @@ Stillpoint is a private, local-first chess training web app for desktop and mobi
 
 [First Light](https://ravenseldon.github.io/stillpoint-chess) is the only app published on GitHub Pages. It works offline after its first successful load.
 
+[Download the Six Worlds art book](https://github.com/RavenSeldon/stillpoint-chess/releases/download/first-light-2-six-worlds/Stillpoint-Six-Worlds.html) for all 24 paintings in a single offline HTML file. It opens separately from the trainer. See the [illustration credits and prompts](docs/PIXY-WORLDS.md).
+
 ## Local tournament rehearsals
 
 Arena is offline for development. The [local edition](arena/local/README.md) includes The Thousand and Counterplay. [The Hundred](arena/README.md) has its own installation, data directory and [playtest guide](arena/PLAYTEST.md). You can bring a completed game into First Light by copying its PGN.
