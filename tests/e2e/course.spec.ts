@@ -696,3 +696,25 @@ for (const language of ["en", "zh", "fr", "nl"] as const) {
     await expect(page.locator(".activity-row").nth(1)).toContainText(corrected);
   });
 }
+
+test("moving straight to the SAN field keeps focus through the next frame", async ({ page }) => {
+  await openCourse(page);
+  await page.locator("#course-start").click();
+  await page.locator("#course-experiment").waitFor();
+  // Simulate an input aid jumping straight to the next available field.
+  const focus = await page.evaluate(() => new Promise<string>(resolve => {
+    const observer = new MutationObserver(() => {
+      const field = document.querySelector<HTMLInputElement>("#course-move-input:enabled");
+      if (!field) return;
+      observer.disconnect();
+      field.focus();
+      requestAnimationFrame(() => resolve(document.activeElement?.id ?? ""));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    document.getElementById("course-experiment")!.click();
+  }));
+  expect(focus).toBe("course-move-input");
+  await page.keyboard.type("Nxd4");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#course-experiment-note")).toContainText("Legal move: Nxd4");
+});

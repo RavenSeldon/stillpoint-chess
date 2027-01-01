@@ -367,7 +367,9 @@ export class CourseController {
     } finally {
       this.busy = false;
       this.host.render();
-      requestAnimationFrame(() => document.getElementById(focusId)?.focus());
+      // Rendering is synchronous. Delaying this focus until the next frame
+      // can steal the first keystroke from a newly focused move field.
+      document.getElementById(focusId)?.focus();
     }
   }
 
