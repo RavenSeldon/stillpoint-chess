@@ -7,6 +7,8 @@ async function walk(directory) {
   const all = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const absolute = join(directory, entry.name);
+    // A second trainer build can share dist with an earlier Pages package.
+    if (directory === out && entry.name === "arena") continue;
     if (entry.isDirectory()) all.push(...(await walk(absolute)));
     else all.push(absolute);
   }
@@ -26,9 +28,13 @@ const sw = `const CACHE='stillpoint-${revision}';
 const ASSETS=${JSON.stringify(assets)};
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(names=>Promise.all(names.filter(name=>name.startsWith('stillpoint-')&&name!==CACHE).map(name=>caches.delete(name)))).then(()=>self.clients.claim()))});
+// Arena is a separate app. Do not cache it or serve the trainer as its offline fallback.
+const arenaPath=new URL('arena',self.registration.scope).pathname;
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
+  const url=new URL(request.url);
+  if(request.method!=='GET'||url.origin!==self.location.origin)return;
+  if(url.pathname===arenaPath||url.pathname.startsWith(arenaPath+'/'))return;
   event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
     if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)))}
     return response;

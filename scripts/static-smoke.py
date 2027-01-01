@@ -35,7 +35,7 @@ with TemporaryDirectory() as temp:
     try:
         html = fetch("").decode()
         scripts = re.findall(r'<script[^>]+src="([^"]+)"', html)
-        links = re.findall(r'<link[^>]+href="([^"]+)"', html)
+        links = re.findall(r'<link(?![^>]*rel="canonical")[^>]+href="([^"]+)"', html)
         for path in scripts + links:
             fetch(path)
         manifest = json.loads(fetch("manifest.webmanifest"))
