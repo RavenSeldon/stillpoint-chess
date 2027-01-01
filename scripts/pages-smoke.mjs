@@ -1,4 +1,4 @@
-// Run after packaging Pages. Use a real project subpath with no SPA fallback.
+// Run after building the solo trainer. Use a real project subpath with no SPA fallback.
 import { chromium, expect, webkit } from "@playwright/test";
 import { preview } from "vite";
 
@@ -22,7 +22,6 @@ async function check(engine) {
     await page.route(/^https:\/\//, route => route.abort()); // Keep the optional music catalogue offline.
     const home = page.getByRole("heading", { name: "One useful move is enough." });
     const preferred = page.locator('link[rel="canonical"]');
-    const guide = page.getByRole("button", { name: /s[iī]dus|guide/i });
     await page.goto(solo);
     await expect(home).toBeVisible();
     await expect(preferred).toHaveAttribute("href", canonical);
@@ -40,28 +39,20 @@ async function check(engine) {
       if (await cache.match(url)) throw Error("Arena in the solo precache");
       await cache.put(url, new Response("Old rehearsal"));
     }, arena);
-    await page.goto(arena);
-    await expect(page).toHaveTitle(/The Thousand/);
-    await expect(preferred).toHaveAttribute("href", canonical + "/arena/");
-    await expect(page.locator("#enter")).toBeEnabled();
-    await expect(page.locator("#specs")).toContainText("999 bots + you");
-    await expect(guide).toHaveCount(0);
-    await page.locator(".door.practice").click();
-    await expect(page).toHaveURL(arena + "practice/");
-    await expect(page.locator("#board .sq")).toHaveCount(64);
-    await expect(guide).toHaveCount(0);
-    await page.locator("#lobby").click();
-    await expect(page).toHaveURL(arena);
-    await page.getByRole("link", { name: /First Light/i }).first().click();
-    await expect(page).toHaveURL(solo);
+    await expect(page.locator('a[href*="/arena/"]')).toHaveCount(0);
+    for (const path of ["arena", "arena/", "arena/#thread", "arena/index.html", "arena/practice/",
+      "arena/hundred/", "arena/source.zip"]) {
+      // Start from the controlled trainer so a fragment-only navigation
+      // also exercises the network rather than the previous document.
+      await page.goto(solo);
+      const response = await page.goto(solo + path);
+      expect(response?.status(), path).toBe(404);
+      await expect(page.locator("body")).not.toContainText("Old rehearsal");
+    }
+    await page.goto(solo);
     await expect(home).toBeVisible();
-    await page.goto(arena + "#thread");
-    await expect(page.locator("#replay")).toContainText("750 players remain");
-    await page.goto(arena + "hundred/");
-    await expect(page).toHaveTitle(/The Hundred/);
-    await expect(page.locator("#players .runner").first()).toBeVisible();
     expect(errors).toEqual([]);
-    console.log(engine.name(), "PASS First Light offline, Arena cache bypass, Practice, Red Thread and The Hundred");
+    console.log(engine.name(), "PASS First Light offline and retired Arena URLs return 404");
   } finally {
     await browser.close();
   }

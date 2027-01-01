@@ -33,7 +33,16 @@ with TemporaryDirectory() as temp:
             return body
 
     try:
+        # Vite keeps dist between builds. Reject leftover rehearsals and archives
+        # even if the service worker has correctly omitted them from its cache.
+        for item in target.rglob("*"):
+            name = item.name.lower()
+            assert name != "arena" and not name.endswith(".zip"), item
+            if name.endswith((".htm", ".html")):
+                assert item == target / "index.html", item
         html = fetch("").decode()
+        assert not re.search(r'(?:src|href)="[^"]*\barena(?:/|")', html, re.I)
+
         scripts = re.findall(r'<script[^>]+src="([^"]+)"', html)
         links = re.findall(r'<link(?![^>]*rel="canonical")[^>]+href="([^"]+)"', html)
         for path in scripts + links:
@@ -43,6 +52,7 @@ with TemporaryDirectory() as temp:
             fetch(icon["src"])
         sw = fetch("sw.js").decode()
         items = json.loads(re.search(r"const ASSETS=(\[.*?\]);", sw).group(1))
+        assert not any(path.startswith("./arena/") for path in items)
         for path in items:
             fetch(path)
         assert len(items) > 10

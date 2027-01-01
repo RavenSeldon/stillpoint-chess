@@ -8,13 +8,11 @@ Stillpoint is a private, local-first chess training web app for desktop and mobi
 
 ## Play in your browser
 
-[First Light](https://ravenseldon.github.io/stillpoint-chess) is the solo trainer. [Arena](https://ravenseldon.github.io/stillpoint-chess/arena/) opens The Thousand, a free two-heart tournament against up to 999 computer rivals. Large fields use scripted games on other boards. The votes and replays are simulated. No account is needed.
+[First Light](https://ravenseldon.github.io/stillpoint-chess) is the only app published on GitHub Pages. It works offline after its first successful load.
 
-[Wave two](https://ravenseldon.github.io/stillpoint-chess/arena/#thread) · [Original 100-seat rehearsal](https://ravenseldon.github.io/stillpoint-chess/arena/hundred/) · [Matching Arena source](https://ravenseldon.github.io/stillpoint-chess/arena/source.zip)
+## Local tournament rehearsals
 
-## Multiplayer playtest
-
-[The Hundred](arena/README.md) runs as a separate tournament server with its own install, origin, data directory and [live playtest guide](arena/PLAYTEST.md). First Light works offline without it. You can bring a completed game into Play by copying its PGN.
+Arena is offline for development. The [local edition](arena/local/README.md) includes The Thousand and Counterplay. [The Hundred](arena/README.md) has its own installation, data directory and [playtest guide](arena/PLAYTEST.md). You can bring a completed game into First Light by copying its PGN.
 
 ## Run locally
 
@@ -72,7 +70,7 @@ Installation UI varies by browser and operating system. The in-app install butto
 
 ## GitHub Pages deployment
 
-The included workflow `.github/workflows/deploy.yml` installs pinned dependencies, builds the app, runs unit tests, uploads `dist/`, and deploys it with GitHub’s Pages actions.
+The included workflow `.github/workflows/deploy.yml` installs pinned dependencies, builds the app, runs tests, checks that `dist/` contains only the solo release, uploads it, and deploys it with GitHub’s Pages actions.
 
 1. Push this directory to a GitHub repository, with the workflow on the `main` branch.
 2. In the repository, open **Settings → Pages**.

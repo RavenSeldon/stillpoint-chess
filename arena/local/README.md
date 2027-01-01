@@ -16,15 +16,15 @@ Open `arena/local/dist-demo/Stillpoint-Thousand.html` directly. Keep `Counterpla
 
 The optional browser suite uses Playwright from the parent Arena development install. With Chromium installed, run `npm --prefix arena/local run test:browser`. Set `CHECK_WEBKIT=1` to also test WebKit.
 
-## GitHub Pages
+## Local previews
 
-Run `npm --prefix arena/local run build:pages` for the public edition. It writes `dist-demo/pages/index.html` and `dist-demo/pages/practice/index.html`. The Pages workflow places these under `/stillpoint-chess/arena/` and preserves the original rehearsal under `arena/hundred/`. The public edition links to First Light and leaves the Sīdus guide in the offline build. Both editions use simulated rivals.
+GitHub Pages publishes only First Light. The optional `build:pages` command creates local preview files inside `arena/local/dist-demo/pages/`. Keep those files outside the trainer’s `dist/` directory.
 
-After the workflow’s packaging step, run `npm run test:pages` from the repository root with Chromium installed. Set `CHECK_WEBKIT=1` to check both browsers. The test exercises the project subpath, visits both rehearsals and checks that a stale Arena response in First Light’s cache cannot override the public lobby.
+After building the solo trainer, run `npm run test:pages` from the repository root with Chromium installed. Set `CHECK_WEBKIT=1` to include WebKit. This checks that the trainer still works offline and the former Arena routes return 404 even with a stale rehearsal in the trainer’s cache.
 
 ## Boundaries
 
-- The original Arena build, hosted rehearsal and First Light offline cache remain independent. This version writes its own local save keys. A paused game never advances in another room.
+- The original Arena build, local edition and First Light offline cache remain independent. This version writes its own local save keys. A paused game never advances in another room.
 - The build reads fonts, pieces, licences and unchanged modules from the parent Arena. Everything specific to this edition lives here, including the 1,000-seat rules snapshot. Nothing writes back to either sibling.
 - The local rival uses a small search worker in Blitz and simpler positional choices in the tournament. Large fields script the other boards. No game is rated. A 1,000-seat local draw says nothing about concurrent internet capacity.
 - The editable source lives under `arena/`. See the [licences](THIRD_PARTY_NOTICES.md), [artwork and prompts](ART.md) and [earlier credits](../README.md).

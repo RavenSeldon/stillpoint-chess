@@ -39,7 +39,7 @@ New players start in Red Light. If you already chose a palette, **Use Red Light*
 
 **Play** still runs Stockfish 19 Lite locally. To take a completed practice game elsewhere, use **Copy PGN** or **Export PGN**. If you want to try Torch, paste that PGN into [Chess.com Analysis](https://www.chess.com/analysis) and [select Torch](https://www.chess.com/news/view/torch-engine-available-on-chesscom) where available. Pasting a game into another service shares it with that service. Stillpoint does not submit your games there.
 
-After the first successful online load, check **Data & Privacy → Install & offline** for the cache status. The [Arena rehearsal](https://ravenseldon.github.io/stillpoint-chess/arena/) has its own route outside the trainer’s offline cache.
+After the first successful online load, check **Data & Privacy → Install & offline** for the cache status. GitHub Pages serves only First Light. The Arena rehearsals remain available for local development.
 
 ## Visual credits
 
