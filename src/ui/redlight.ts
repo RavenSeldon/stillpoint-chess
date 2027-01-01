@@ -4,22 +4,22 @@ export const redCopy = {
   en: {
     quiet: "Quiet view", show: "Show artwork", use: "Use Red Light", menu: "Menu",
     pixy: "Pixy Studies", intro: "Six skies. Find mate in one move.", goal: "Six mates in one",
-    dojo: "Learn a line", masters: "Replay a classic", gallery: "Explore", series: "Galactic Pixy Chess",
+    dojo: "Learn a line", masters: "12 games · 1858–2020", gallery: "Explore", series: "Galactic Pixy Chess",
   },
   zh: {
     quiet: "清静模式", show: "显示插画", use: "使用红光主题", menu: "菜单",
     pixy: "Pixy 棋题", intro: "六片星空，一步将死。", goal: "六道一步杀",
-    dojo: "练习开局", masters: "重温经典", gallery: "探索", series: "星河 Pixy 国际象棋",
+    dojo: "练习开局", masters: "12 局 · 1858–2020", gallery: "探索", series: "星河 Pixy 国际象棋",
   },
   fr: {
     quiet: "Vue sobre", show: "Afficher les illustrations", use: "Activer Red Light", menu: "Menu",
     pixy: "Études de Pixy", intro: "Six ciels. Faites mat en un coup.", goal: "Six mats en un coup",
-    dojo: "Apprendre une ligne", masters: "Rejouer un classique", gallery: "Explorer", series: "Échecs galactiques Pixy",
+    dojo: "Apprendre une ligne", masters: "12 parties · 1858–2020", gallery: "Explorer", series: "Échecs galactiques Pixy",
   },
   nl: {
     quiet: "Rustige weergave", show: "Toon illustraties", use: "Red Light kiezen", menu: "Menu",
     pixy: "Pixy-studies", intro: "Zes sterrenhemels. Zet mat in één zet.", goal: "Zes keer mat in één",
-    dojo: "Leer een variant", masters: "Speel een klassieker na", gallery: "Ontdek", series: "Galactisch Pixy-schaak",
+    dojo: "Leer een variant", masters: "12 partijen · 1858–2020", gallery: "Ontdek", series: "Galactisch Pixy-schaak",
   },
 } as const;
 

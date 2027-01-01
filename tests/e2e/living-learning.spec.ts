@@ -219,3 +219,47 @@ test("incomplete exposure history leaves transfer novelty unestablished", async 
     return event?.novelty === "unestablished" && event.transferType === "cued-transfer";
   }).toBe(true);
 });
+
+test("master decisions hide spoilers and record board, typed and revealed moves distinctly", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("[data-portal=masters]").click();
+  await expect(page.locator("#master-select option")).toHaveCount(12);
+  await page.locator("#master-select").selectOption("dubov-karjakin");
+  await expect(page.locator("[data-master-ply]")).toHaveCount(75);
+  await page.locator("#guess-mode").click();
+  await expect(page.locator("[data-master-ply]")).toHaveCount(0);
+  await expect(page.locator(".master-detail")).not.toContainText("exd6");
+  await expect(page.locator("[data-moment]")).toHaveCount(4);
+  await page.locator("[data-square=e5]").click();
+  await page.locator("[data-square=d6]").click();
+  await expect(page.locator(".coach-box")).toContainText("You found it. exd6");
+  await expect(page.locator("[data-square=d5] img")).toHaveCount(0);
+  await page.locator("#master-continue").click();
+  await page.locator("#master-guess").fill("Qxg6");
+  await page.locator("#master-guess").press("Enter");
+  await expect(page.locator(".coach-box")).toContainText("You found it. Qxg6");
+  await page.locator("#master-continue").click();
+  await page.locator("#master-reveal").click();
+  await expect(page.locator(".coach-box")).toContainText("Be5");
+  await expect.poll(async () => {
+    const { learning } = await readState(page);
+    return learning.filter(a => a.key.startsWith("dubov-karjakin:")).map(a => a.outcome).sort();
+  }).toEqual(["independent", "independent", "revealed"]);
+  await page.locator("#master-continue").click();
+  await page.locator("#master-reveal").click();
+  await expect(page.locator("#master-continue")).toHaveText("Review the game");
+  await page.locator("#master-continue").click();
+  await page.locator("[data-master-ply='75']").click();
+  await expect(page.locator(".selected-chip")).toContainText("Rd8");
+  await expect(page.locator("#master-next")).toBeDisabled();
+  await page.locator("#master-select").selectOption("carlsen-nakamura");
+  await expect(page.locator("[data-master-ply]")).toHaveCount(103);
+  await page.locator("#guess-mode").click();
+  await page.locator("#master-select").selectOption("anand");
+  await expect(page.locator(".master-detail")).toContainText("Black to move");
+  await page.locator("#master-guess").fill("f5");
+  await page.locator("#master-guess").press("Enter");
+  await expect(page.locator(".coach-box")).toContainText("You found it. f5");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});

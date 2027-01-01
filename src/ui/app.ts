@@ -2976,117 +2976,159 @@ export class App {
   private currentMaster() {
     return masters.find((m) => m.id === this.masterId) || masters[0];
   }
-  private masterGame() {
-    const g = new Chess().loadPgn(this.currentMaster().score);
-    const displayed = new Chess();
-    for (const m of g.history.slice(0, this.masterIndex)) displayed.move(m.uci);
-    return { g, displayed };
+  // Parse once per game. Every display position comes from the verified score.
+  private masterReplay?: { id: string; moves: Chess["history"] };
+  private masterMoves() {
+    const game = this.currentMaster();
+    if (this.masterReplay?.id !== game.id)
+      this.masterReplay = { id: game.id, moves: new Chess().loadPgn(game.score).history };
+    return this.masterReplay.moves;
   }
   private mastersHtml() {
-    const master = this.currentMaster(),
-      { g } = this.masterGame();
-    const note = master.notes.find((n) => n.ply === this.masterIndex);
-    const atCritical = !!note && this.masterMode === "guess";
-    const chips = g.history
-      .map(
-        (m, i) =>
-          `<button data-master-ply="${i + 1}" class="move-chip ${this.masterIndex === i + 1 ? "selected-chip" : ""}">${i % 2 === 0 ? Math.floor(i / 2) + 1 + ". " : ""}${esc(m.san)}</button>`,
-      )
-      .join("");
-    const side = this.panel(
-      master.title,
-      `<div class="field-row"><label for="master-select">Master game</label><select id="master-select">${masters.map((m) => `<option value="${m.id}" ${m.id === this.masterId ? "selected" : ""}>${esc(m.white)} vs ${esc(m.black)}, ${m.year}</option>`).join("")}</select></div>
-  <p class="helper">${esc(master.white)} — ${esc(master.black)} · ${master.year} · ${master.result}</p><div class="segment">${btn("study-mode", "Study", this.masterMode === "study" ? "current" : "")}${btn("guess-mode", "Guess the move", this.masterMode === "guess" ? "current" : "")}</div><div class="button-row">${btn("master-prev", "← Back")}${btn("master-next", "Forward →", "primary")}</div>
-  <div class="coach-box">${atCritical ? "Critical moment. Find the master’s next move." : esc(master.notes.find((n) => n.ply === this.masterIndex - 1)?.text || "Watch the pieces coordinate; track threats before the next move.")}</div>
-  ${atCritical ? `<form id="master-guess-form" class="inline-form"><input id="master-guess" aria-label="Guess the master's move" placeholder="SAN or UCI" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" ${this.masterCompleted ? "disabled" : ""}><button class="btn primary" type="submit" ${this.masterCompleted ? "disabled" : ""}>Guess</button></form>` : ""}<p class="helper">${esc(this.masterFeedback)}</p><div class="section-rule"></div><h3>Move score · ${this.masterIndex}/${g.history.length}</h3><div class="move-history">${chips}</div><a class="source-link" target="_blank" rel="noopener noreferrer" href="${esc(master.source)}">Game score provenance ↗</a>`,
-      "HONOR THOSE WHO CAME BEFORE",
-    );
+    const master = this.currentMaster();
+    const moves = this.masterMoves();
+    const guessing = this.masterMode === "guess";
+    const index = this.masterIndex;
+    const moment = master.notes.findIndex(n => n.ply === index);
+    const last = moment === master.notes.length - 1;
+    const turn = this.masterCompleted ? "Game move" : index % 2 === 0 ? "White to move" : "Black to move";
+    const options = [...masters].sort((a, b) => a.year - b.year).map(m =>
+      `<option value="${m.id}" ${m.id === master.id ? "selected" : ""}>${m.year} · ${esc(m.white)} — ${esc(m.black)}</option>`
+    ).join("");
+    const selector = `<div class="field-row master-choice"><label for="master-select">Master game</label>
+      <select id="master-select" translate="no">${options}</select></div>
+      <div class="segment">${btn("study-mode", "Study", guessing ? "" : "current")}${btn("guess-mode", "Guess the move", guessing ? "current" : "")}</div>`;
+    // In guess mode omit the full score, result and teaching text until revealed.
+    let detail: string;
+    if (guessing) {
+      const pick = master.notes.map(({ply}, i) =>
+        `<button type="button" id="moment-${ply}" data-moment="${ply}" class="btn ${moment === i ? "current" : ""}" aria-pressed="${moment === i}">${i+1}</button>`
+      ).join("");
+      const answer = this.masterCompleted
+        ? `<div class="coach-box"><strong>${esc(this.masterFeedback)} <span translate="no">${esc(moves[index].san)}</span></strong>
+            <p>${esc(master.notes[moment].text)}</p></div>
+          ${btn("master-continue", last ? "Review the game" : "Next moment", "primary")}`
+        : `<p class="helper">Play on the board or type a move.</p>
+          <form id="master-guess-form" class="inline-form"><input id="master-guess" aria-label="Guess the master's move" placeholder="SAN or UCI" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required><button class="btn primary" type="submit">Guess</button></form>
+          ${this.masterFeedback ? `<p class="helper">${esc(this.masterFeedback)}</p>` : ""}
+          ${btn("master-reveal", "Show the move")}`;
+      detail = `<div class="master-moments" role="group" aria-label="Choose a moment">${pick}</div>
+        <h3><span translate="no">${Math.floor(index / 2) + 1} · </span><span>${turn}</span></h3>${answer}`;
+    } else {
+      const chips = moves.map((m, i) =>
+        `<button data-master-ply="${i + 1}" class="move-chip ${index === i + 1 ? "selected-chip" : ""}">${i % 2 === 0 ? Math.floor(i / 2) + 1 + ". " : ""}${esc(m.san)}</button>`
+      ).join("");
+      detail = `<p class="helper" translate="no">${esc(master.white)} — ${esc(master.black)} · ${master.year} · ${master.result}</p>
+        <div class="button-row">${btn("master-prev", "← Back", "", !index)}${btn("master-next", "Forward →", "primary", index === moves.length)}</div>
+        <div class="coach-box">${esc(master.notes.find(n => n.ply === index - 1)?.text || "Watch the pieces coordinate; track threats before the next move.")}</div>
+        <div class="section-rule"></div><h3>Move score · ${index}/${moves.length}</h3>
+        <div class="move-history" translate="no">${chips}</div>
+        <a class="source-link" target="_blank" rel="noopener noreferrer" href="${esc(master.source)}">Game score provenance ↗</a>`;
+    }
     return this.layout(
       "Classical Masters",
       "06 / MASTERS",
       "Study what enduring games reveal about calculation, courage, and patience.",
-      this.boardShell(
-        `<span>${esc(master.white)}</span><span>${esc(master.black)}</span>`,
-      ),
-      side,
+      this.boardShell(`<span translate="no">${esc(master.white)}</span><span translate="no">${esc(master.black)}</span>`),
+      this.panel(esc(master.title), selector + `<div class="master-detail">${detail}</div>`, "HONOR THOSE WHO CAME BEFORE"),
       "Original instructional notes. Exact game moves are replayed and legality-checked at startup.",
     );
   }
+  private showMasterPosition(index: number, mode = this.masterMode) {
+    this.masterMode = mode;
+    this.masterIndex = index;
+    this.masterFeedback = "";
+    this.masterCompleted = false;
+    this.render();
+  }
   private wireMasters() {
-    const master = this.currentMaster(),
-      { g, displayed } = this.masterGame();
-    const exerciseId = `master:${master.id}:${this.masterIndex}`;
-    const atCritical = this.masterMode === "guess" && master.notes.some((note) => note.ply === this.masterIndex);
-    const active = atCritical && !this.masterCompleted ? this.activeAttempt(exerciseId, displayed.fen()) : null;
+    const master = this.currentMaster();
+    const moves = this.masterMoves();
+    const index = this.masterIndex;
+    const guessing = this.masterMode === "guess";
+    const exerciseId = `master:${master.id}:${index}`;
+    const position = index + Number(this.masterCompleted);
+    const previous = moves[position - 1];
+    const displayed = previous ? new Chess(previous.after) : new Chess();
+    const active = guessing && !this.masterCompleted ? this.activeAttempt(exerciseId, displayed.fen()) : null;
     this.player = "w";
     this.lastArrow = null;
-    this.expose(displayed.fen(), exerciseId, atCritical ? "puzzle" : "lesson");
-    this.boardRender(displayed, false, { blind: "standard" });
-    this.onChange("master-select", (v) => {
-      this.masterId = v;
-      this.masterIndex = 0;
-      this.masterFeedback = "";
-      this.masterCompleted = false;
-      this.render();
+    this.expose(displayed.fen(), exerciseId, active ? "puzzle" : "lesson");
+    this.onChange("master-select", id => {
+      this.masterId = id;
+      this.showMasterPosition(guessing ? this.currentMaster().notes[0].ply : 0);
     });
-    this.bind("study-mode", () => {
-      this.masterMode = "study";
-      this.masterFeedback = "";
-      this.masterCompleted = false;
-      this.render();
-    });
+    this.bind("study-mode", () => this.showMasterPosition(position, "study"));
     this.bind("guess-mode", () => {
-      this.masterMode = "guess";
-      this.masterIndex = master.notes[0].ply;
-      this.masterFeedback = "";
-      this.masterCompleted = false;
-      this.render();
+      if (!guessing) this.showMasterPosition(master.notes[0].ply, "guess");
     });
-    this.bind("master-prev", () => {
-      this.masterIndex = Math.max(0, this.masterIndex - 1);
-      this.masterFeedback = "";
-      this.masterCompleted = false;
-      this.render();
+    this.bind("master-prev", () => this.showMasterPosition(index - 1));
+    this.bind("master-next", () => this.showMasterPosition(index + 1));
+    this.bind("master-continue", () => {
+      const next = master.notes.find(n => n.ply > index);
+      if (next) {
+        this.showMasterPosition(next.ply);
+        $("moment-" + next.ply)?.focus({ preventScroll: true });
+      } else {
+        this.showMasterPosition(0, "study");
+        $("study-mode")?.focus({ preventScroll: true });
+      }
     });
-    this.bind("master-next", () => {
-      this.masterIndex = Math.min(g.history.length, this.masterIndex + 1);
-      this.masterFeedback = "";
-      this.masterCompleted = false;
-      this.render();
-    });
-    document.querySelectorAll("[data-master-ply]").forEach((n) =>
-      n.addEventListener("click", () => {
-        this.masterIndex = Number((n as HTMLElement).dataset.masterPly);
-        this.masterFeedback = "";
-        this.masterCompleted = false;
-        this.render();
+    document.querySelectorAll<HTMLElement>("[data-master-ply], [data-moment]").forEach(el =>
+      el.addEventListener("click", () => {
+        const value = Number(el.dataset.masterPly ?? el.dataset.moment);
+        if (index !== value) this.showMasterPosition(value);
       }),
     );
-    $("master-guess-form")?.addEventListener("submit", (event) => {
-      event.preventDefault();
+    const answer = (typed?: string) => {
       if (!active || this.masterCompleted) return;
-      const typed = ($("master-guess") as HTMLInputElement).value.trim();
-      const expected = g.history[this.masterIndex],
-        position = new Chess(expected.before);
-      try {
-        const attempt = position.move(typed);
-        const correct = attempt.san === expected.san;
-        if (correct) {
-          this.masterFeedback = "Correct. " + (master.notes.find((n) => n.ply === this.masterIndex)?.text || "");
+      const expected = moves[index];
+      let outcome: AttemptOutcome;
+      if (typed === undefined) {
+        active.answerRevealed = true;
+        outcome = "revealed";
+        this.masterFeedback = "";
+      } else {
+        let san: string;
+        try {
+          san = new Chess(expected.before).move(typed).san;
+        } catch {
+          active.invalidAttempts++;
+          this.recordLearning("study", "invalid", `${master.id}:${index}`, {
+            id: `attempt:${active.id}:invalid:${active.invalidAttempts}`, sessionId: active.id,
+            exerciseId, positionId: active.positionId, startedAt: active.startedAt, engineVerification: "rules",
+          });
+          this.masterFeedback = "Try a legal move from this position.";
+          this.announce(this.masterFeedback);
+          this.render();
+          return;
+        }
+        if (san === expected.san) {
+          this.masterFeedback = "You found it.";
           this.state.stats.masterSolved++;
+          outcome = "independent";
         } else {
           active.incorrectAttempts++;
-          this.masterFeedback = `The game move was ${expected.san}. Your move was legal but different; no engine-approved partial credit is claimed.`;
+          this.masterFeedback = "A different legal move.";
+          outcome = "unsuccessful";
         }
-        this.masterCompleted = true;
-        this.completeAttempt(active, "study", correct ? "independent" : "unsuccessful", `${master.id}:${this.masterIndex}`, { reviewKind: "acquisition", novelty: "exact", transferType: "none", engineVerification: "stored" });
-      } catch {
-        active.invalidAttempts++;
-        this.recordLearning("study", "invalid", `${master.id}:${this.masterIndex}`, { id: `attempt:${active.id}:invalid:${active.invalidAttempts}`, sessionId: active.id, exerciseId: active.exerciseId, positionId: active.positionId, startedAt: active.startedAt, engineVerification: "rules" });
-        this.masterFeedback = "That move is illegal here. This input error is not evidence of misunderstanding; try another legal move.";
       }
-      this.announce(this.masterFeedback);
+      this.masterCompleted = true;
+      this.completeAttempt(active, "study", outcome, `${master.id}:${index}`, {
+        reviewKind: "acquisition", novelty: "exact", transferType: "none", engineVerification: "stored",
+      });
+      const note = master.notes.find(n => n.ply === index)!;
+      this.announce(`${this.masterFeedback || "Game move"} ${expected.san}. ${note.text}`);
       this.render();
+      $("master-continue")?.focus({ preventScroll: true });
+    };
+    this.boardRender(displayed, !!active, {
+      blind: "standard", lastMove: previous?.uci, onMove: answer,
+    });
+    this.bind("master-reveal", () => answer());
+    $("master-guess-form")?.addEventListener("submit", event => {
+      event.preventDefault();
+      answer(($("master-guess") as HTMLInputElement).value.trim());
     });
   }
   private installHtml() {

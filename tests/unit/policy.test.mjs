@@ -245,3 +245,20 @@ test("session composition honors a selected goal and estimated duration without 
   const roundTrip = validateSave(JSON.parse(JSON.stringify(state)));
   assert.deepEqual(roundTrip.practiceSkips, []);
 });
+
+test("study rotates through master games without multiplying the balanced slot", () => {
+  const state = freshState();
+  const options = { now: BASE, goal: "study" };
+  const pool = buildActivityCandidates(state, options);
+  assert.equal(pool.length, 12);
+  assert.equal(buildActivityCandidates(state).filter(a => a.kind === "master").length, 1);
+  const [first, second] = composePracticeSession(state, { ...options, duration: 15 });
+  assert.notEqual(first.ref, second.ref);
+  state.learning.push({
+    id: "a", area: "study", key: "carlsen-nakamura:22", timestamp: BASE - 100,
+    correct: true, outcome: "independent", exerciseId: "master:carlsen-nakamura:22",
+  });
+  assert.deepEqual(candidateByRef(state, "master:carlsen-nakamura", options).evidenceRefs, ["a"]);
+  assert.deepEqual(candidateByRef(state, "master:carlsen", options).evidenceRefs, []);
+  assert.notEqual(recommendActivities(state, options)[0].ref, "master:carlsen-nakamura");
+});

@@ -50,6 +50,13 @@ Move scores are historical game records transcribed from publicly accessible sou
 | Tal – Smyslov, Bled 1959 | https://chessmotion.com/explore/famous-chess-games/tal-smyslov-1959 |
 | Donald Byrne – Bobby Fischer, New York 1956 | https://www.bobbychess.com/en/games/byrne-fischer-1956-game-of-the-century/ |
 | Kasparov – Topalov, Wijk aan Zee 1999 | https://github.com/kerry-huang-nyu/chessRobot/blob/main/kasparov_topalov_1999.pgn |
+| Vladimir Kramnik – Garry Kasparov, 2000 | https://chesseasy.com/world-chess-championship/2000-kasparov-vs-kramnik/game-10/ |
+| Judit Polgár – Garry Kasparov, 2002 | https://lavichess.com/famous-games/polgar-kasparov-2002 |
+| Veselin Topalov – Viswanathan Anand, 2010 | https://en.chessbase.com/newsroom/post/sofia-r12-vishy-wins-retains-world-championship-title?page=0 |
+| Magnus Carlsen – Sergey Karjakin, 2016 | https://en.chessbase.com/newsroom/post/newsblog-wcc-carlsen-karjakin-2016-11-30-en |
+| Hou Yifan – Nico Georgiadis, 2017 | https://en.chessbase.com/newsroom/post/50th-biel-round-9?page=0 |
+| Magnus Carlsen – Hikaru Nakamura, 2020 | https://en.chessbase.com/post/many-new-ways-to-improve-your-chess |
+| Daniil Dubov – Sergey Karjakin, 2020 | https://share.chessbase.com/SharedGames/game/?p=9gyYPsLRQbNTPSH4fDgow5otiF7FFFx5YKkRsAYLKpjAyB3R0LUcJK3h6ttnvhPU |
 
 Historical move scores are treated as factual descriptions of events, not as a blanket assertion that every presentation is public domain in every jurisdiction. Recheck provenance and jurisdiction before commercial redistribution.
 

@@ -297,7 +297,8 @@ function makeDomainCandidates(state: SaveState, now: number, goal: PracticeGoal)
   }
   const addSimple = (ref: string, kind: ActivityKind, destination: ActivityDestination, selectedGoal: Exclude<PracticeGoal, "adaptive">, area: LearningArea, competencyId: string, minutes: number) => {
     if (goal !== "adaptive" && goal !== selectedGoal) return;
-    const evidence = domainEvidence(state, area);
+    const evidence = domainEvidence(state, area).filter(item =>
+      kind !== "master" || item.key.startsWith(ref.slice("master:".length) + ":"));
     result.push(baseCandidate(state, now, {
       ref, kind, destination, competencyId, estimatedMinutes: minutes,
       reasonCode: evidence.length < 2 ? "SPARSE_EVIDENCE" : goal === selectedGoal ? "GOAL_PRACTICE" : "BALANCED_PRACTICE",
@@ -308,7 +309,16 @@ function makeDomainCandidates(state: SaveState, now: number, goal: PracticeGoal)
   addSimple("visualization:coordinates", "visualization", "visualize", "visualization", "visualization", "board.coordinates", 3);
   addSimple(`calculation:${calculations[0].id}`, "calculation", "visualize", "calculation", "calculation", "calculation.sequence", 6);
   addSimple(`endgame:${endgames[0].id}`, "endgame", "endgames", "endgames", "endgames", "endgame.objectives", 12);
-  addSimple(`master:${masters[0].id}`, "master", "masters", "study", "study", "study.master-decisions", 7);
+  // Keep a single master slot in a balanced plan. Dedicated study sessions
+  // can rotate through the library and retain an active game on goal changes.
+  if (goal === "study" || goal === "adaptive") {
+    const current = state.practiceSession;
+    const active = current?.status === "active" ? current.activities[current.currentIndex] : undefined;
+    const retained = active?.status === "active" && masters.find(game => active.ref === `master:${game.id}`);
+    const library = goal === "study" ? masters : [retained || masters[0]];
+    for (const game of library)
+      addSimple(`master:${game.id}`, "master", "masters", "study", "study", "study.master-decisions", 7);
+  }
   if (goal === "adaptive" || goal === "play") result.push(baseCandidate(state, now, {
     ref: "play:free", kind: "free-play", destination: "play", estimatedMinutes: 15,
     reasonCode: goal === "play" ? "GOAL_PRACTICE" : "BALANCED_PRACTICE", goal: "play", priorityBand: 8,

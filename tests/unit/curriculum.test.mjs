@@ -40,7 +40,7 @@ test("Phase 1A inventory has 24 canonical positions and no blocking findings", (
   assert.equal(curriculumPositions.filter((item) => item.pool === "teaching").length, 8);
   assert.equal(curriculumPositions.filter((item) => item.pool === "cued").length, 3);
   assert.equal(curriculumPositions.filter((item) => item.pool === "held-out").length, 13);
-  assert.equal(validateContent(), 32);
+  assert.equal(validateContent(), 39);
 });
 
 test("six Foundation references stay canonical and the inherited royal fork is versioned", () => {
