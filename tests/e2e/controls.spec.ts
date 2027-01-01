@@ -77,3 +77,22 @@ test("keyboard focus on the hidden file input is visible on its import button", 
   await expect(page.locator("#import-backup")).toBeFocused();
   await expect(page.locator("label[for=import-backup]")).toHaveCSS("outline-style", "solid");
 });
+
+test.describe("phone controls", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test("the music key, the shortest filter and notation have full tap targets", async ({ page }) => {
+    await page.goto("/");
+    for (const selector of ["ben-music button", "#all-rooms", "#themes", "#quiet-art",
+      "[data-bank-filter=all]", '[data-master-ply="2"]']) {
+      if (selector.startsWith("[data-")) {
+        await page.locator("#all-rooms").tap();
+        await page.locator(selector.includes("filter") ? "nav [data-view=blunders]" : "nav [data-view=masters]").tap();
+      }
+      const key = page.locator(selector);
+      await expect(key).toBeVisible();
+      const bounds = await key.boundingBox();
+      expect(Math.min(bounds!.width, bounds!.height), selector).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

@@ -120,7 +120,7 @@ body:is([data-theme=paper],[data-theme=ember]) .btn.danger {
   background:var(--key-surface);
   box-shadow:var(--key-rim);
 }
-.brand ben-music { width:44px; height:44px; align-items:center; justify-content:center; }
+.brand ben-music { display:grid; width:44px; height:44px; }
 .brand button.brand-symbol { width:44px; height:44px; }
 .guide-close { font-weight:400; font-size:21px; margin:-6px -6px 0 0; }
 #quiet-art svg,#all-rooms svg { color:var(--key-ink); }
@@ -180,8 +180,8 @@ body:is([data-theme=paper],[data-theme=ember]) .btn.danger {
 @media (forced-colors:none) {
   .promotion-choice:hover { box-shadow:0 0 0 2px #17141f,0 0 0 4px white; }
 }
-@media (pointer:coarse) {
-  .move-chip,.line-move { min-width:44px; min-height:44px; }
+@media (any-pointer:coarse) {
+  .btn,.subtab,.move-chip,.line-move { min-width:44px; min-height:44px; }
 }
 @media (hover:hover) {
   :is(button:enabled,label).btn:not(.primary,.danger,#pixy-hint):hover,
