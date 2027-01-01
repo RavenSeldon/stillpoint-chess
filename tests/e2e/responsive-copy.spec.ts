@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const views = ["today", "path", "course", "play", "openings", "visualize", "endgames", "blunders", "masters", "settings"];
+const views = ["today", "path", "course", "play", "pixy", "openings", "visualize", "endgames", "blunders", "masters", "settings"];
 
 for (const language of ["en", "fr", "nl", "zh"]) {
   test(`${language}: navigation and buttons contain translated text at desktop and mobile sizes`, async ({ page }) => {
@@ -27,7 +27,7 @@ for (const language of ["en", "fr", "nl", "zh"]) {
             const nav = document.querySelector<HTMLElement>(".navigation")!;
             if (innerWidth > 980 && nav.scrollWidth > nav.clientWidth + 1) issues.push("sidebar overflow");
             if (document.documentElement.scrollWidth > innerWidth + 1) issues.push("page overflow");
-            for (const control of document.querySelectorAll<HTMLElement>(".nav-link, .btn, .subtab, .alternative-tab, .bank-item")) {
+            for (const control of document.querySelectorAll<HTMLElement>(".nav-link, .btn, .subtab, .alternative-tab, .bank-item, .move-chip, .line-move, #quiet-art, .guide-close")) {
               const box = control.getBoundingClientRect();
               if (!box.width || !box.height) continue;
               const label = (control.textContent || "").trim();

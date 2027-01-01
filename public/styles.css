@@ -520,9 +520,6 @@ input::placeholder {
   color: #14211c;
   border-color: var(--accent);
 }
-.btn.primary:hover {
-  filter: brightness(1.1);
-}
 body[data-theme="light"] .btn.primary {
   color: white;
 }
@@ -1122,7 +1119,6 @@ input:not([type="checkbox"]):hover, select:hover { border-color: var(--muted); }
 .status-dot { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
 .btn { min-height: 42px; border-radius: 8px; padding: 10px 15px; transition: background 120ms, border-color 120ms, filter 120ms; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primary:hover { filter: brightness(1.06); }
 .btn.current { background: var(--accent-deep); border-color: transparent; }
 .btn.danger { border-color: var(--danger); }
 .button-row { gap: 8px; margin: 15px 0; }
@@ -1250,13 +1246,6 @@ input:not([type="checkbox"]):hover, select:hover { border-color: var(--muted); }
 /* Quiet, compositor-friendly polish; never block input or obscure position. */
 body, .navigation, .panel, .board-mount {
   transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-.btn, .nav-link, .subtab, .move-chip {
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, filter 140ms ease, transform 140ms ease;
-}
-.btn:active, .nav-link:active, .subtab:active, .move-chip:active { transform: scale(.98); }
-@media (hover: hover) {
-  .btn:hover { transform: translateY(-1px); }
 }
 .main-content.view-enter > * { animation: view-in 220ms cubic-bezier(.2, .7, .2, 1) both; }
 .square.legal-target::after { animation: target-in 140ms ease-out both; }
@@ -1410,7 +1399,6 @@ body[data-text-size="large"] .nav-bottom small { font-size: 14px; }
 .promotion-choice:hover, .promotion-choice:focus-visible {
   border-color: #45e5dd;
   outline: none;
-  transform: translateY(-2px);
 }
 .promotion-cancel {
   border: 1px solid #ffffff66;

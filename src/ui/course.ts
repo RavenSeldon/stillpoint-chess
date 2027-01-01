@@ -6,6 +6,7 @@ import type { ActiveAttempt } from "../core/learning/attempts.js";
 import type { SaveState } from "../core/storage/db.js";
 import { buildActivityCandidates, candidateByRef, guidedCourseUnits, rankActivityCandidates } from "../core/learning/policy.js";
 import { activatePracticeActivity, completePracticeActivity, currentPracticeActivity, skipPracticeActivity } from "../core/learning/session.js";
+import { emblem } from "./redlight.js";
 import { BoardView } from "./board.js";
 import { courseCopy, courseText, type CourseUnitId } from "./course-copy.js";
 
@@ -191,12 +192,12 @@ export class CourseController {
     const experimenting = attempt.status === "active" && lesson.phase === "experiment";
     if (lesson.phase === "observation") {
       buttons.push(`<button id="course-experiment" class="btn" type="button" ${disabled}>${esc(copy.experiment)}</button>`);
-      buttons.push(`<button id="course-explain" class="btn primary" type="button" ${disabled}>${esc(copy.readExplanation)}</button>`);
+      buttons.push(`<button id="course-explain" class="btn primary" type="button" ${disabled}>${emblem("course")}${esc(copy.readExplanation)}</button>`);
     } else if (lesson.phase === "explanation") {
       buttons.push(`<button id="course-experiment" class="btn" type="button" ${disabled}>${esc(copy.experiment)}</button>`);
       buttons.push(`<button id="course-apply" class="btn primary" type="button" ${disabled}>${esc(copy.tryYourself)}</button>`);
     } else if (experimenting) {
-      buttons.push(`<button id="course-reset" class="btn" type="button" ${disabled}>${esc(copy.reset)}</button>`);
+      buttons.push(`<button id="course-reset" class="btn" type="button" ${disabled}>${emblem("restart")}${esc(copy.reset)}</button>`);
       buttons.push(`<button id="course-contrast" class="btn primary" type="button" ${disabled}>${esc(copy.compare)}</button>`);
     } else if (lesson.phase === "contrast") {
       buttons.push(`<button id="course-apply" class="btn primary" type="button" ${disabled}>${esc(copy.tryYourself)}</button>`);
@@ -211,13 +212,13 @@ export class CourseController {
     }
     if (experimenting) input = this.moveForm(copy.sanLabel, copy.sanPlaceholder, copy.submitMove, disabled);
     if (lesson.latestResponse && lesson.finalizedAt === undefined) {
-      if (!lesson.latestResponse.taskSatisfied) buttons.push(`<button id="course-retry" class="btn" type="button" ${disabled}>${esc(copy.retry)}</button>`);
+      if (!lesson.latestResponse.taskSatisfied) buttons.push(`<button id="course-retry" class="btn" type="button" ${disabled}>${emblem("restart")}${esc(copy.retry)}</button>`);
       buttons.push(`<button id="course-finalize" class="btn primary" type="button" ${disabled}>${esc(copy.seeReflection)}</button>`);
     }
     if (lesson.phase === "reflection") buttons.push(`<button id="course-complete" class="btn primary" type="button" ${disabled}>${esc(copy.continue)}</button>`);
     if (attempt.status === "active" && !lesson.latestResponse && ["application", "assessment"].includes(lesson.phase)) {
-      buttons.push(`<button id="course-hint" class="btn" type="button" ${disabled}>${esc(copy.hint)}</button>`);
-      buttons.push(`<button id="course-reveal" class="btn" type="button" ${disabled}>${esc(copy.reveal)}</button>`);
+      buttons.push(`<button id="course-hint" class="btn" type="button" ${disabled}>${emblem("spark")}${esc(copy.hint)}</button>`);
+      buttons.push(`<button id="course-reveal" class="btn" type="button" ${disabled}>${emblem("visualize")}${esc(copy.reveal)}</button>`);
     }
     return `${input}<div class="button-row course-actions">${buttons.join("")}</div>`;
   }
@@ -246,8 +247,8 @@ export class CourseController {
       ${this.responseHtml(content, attempt)}
       ${phase === "completed" ? `<section class="course-complete" aria-labelledby="course-complete-title"><h3 id="course-complete-title" tabindex="-1">${esc(copy.unitComplete)}</h3><p>${esc(copy.courseComplete)}</p>${scheduled ? `<p class="helper">${esc(copy.reviewEligible)}</p>` : ""}</section>` : ""}
       ${this.controlsHtml(content, attempt)}
-      ${attempt.status === "active" && phase === "interrupted" ? `<p class="course-mode-note">${esc(copy.resumeTitle)}</p><button id="course-resume" class="btn primary" type="button" ${this.busy ? "disabled" : ""}>${esc(copy.resume)}</button>` : ""}
-      <div class="course-exit-row"><button id="course-exit" class="btn" type="button" ${this.busy ? "disabled" : ""}>${esc(copy.exit)}</button><button id="course-abandon" class="btn danger" type="button" ${this.busy || phase === "completed" ? "disabled" : ""}>${esc(copy.endAttempt)}</button></div>
+      ${attempt.status === "active" && phase === "interrupted" ? `<p class="course-mode-note">${esc(copy.resumeTitle)}</p><button id="course-resume" class="btn primary" type="button" ${this.busy ? "disabled" : ""}>${emblem("path")}${esc(copy.resume)}</button>` : ""}
+      <div class="course-exit-row"><button id="course-exit" class="btn" type="button" ${this.busy ? "disabled" : ""}>${emblem("exit")}${esc(copy.exit)}</button><button id="course-abandon" class="btn danger" type="button" ${this.busy || phase === "completed" ? "disabled" : ""}>${esc(copy.endAttempt)}</button></div>
     </section>`;
   }
 
@@ -257,7 +258,7 @@ export class CourseController {
       .map((exerciseId) => this.host.getState().activeAttempts[activeKey(exerciseId)])
       .filter((attempt) => attempt?.lesson && (attempt.status === "active" || attempt.lesson.phase === "reflection"))
       .sort((a, b) => b!.startedAt - a!.startedAt)[0];
-    return `<section class="course-overview" aria-labelledby="course-overview-title"><span class="overline">${esc(copy.choose)}</span><h2 id="course-overview-title">${esc(copy.units[this.unit].name)}</h2><p>${esc(copy.units[this.unit].description)}</p><p class="helper">${esc(copy.noIndependentCredit)}</p><button id="course-start" class="btn primary" type="button" ${this.busy ? "disabled" : ""}>${esc(existing ? copy.resume : copy.begin)}</button>${this.ended ? `<p class="course-ended">${esc(copy.ended)}</p>` : ""}</section>`;
+    return `<section class="course-overview" aria-labelledby="course-overview-title"><span class="overline">${esc(copy.choose)}</span><h2 id="course-overview-title">${esc(copy.units[this.unit].name)}</h2><p>${esc(copy.units[this.unit].description)}</p><p class="helper">${esc(copy.noIndependentCredit)}</p><button id="course-start" class="btn primary" type="button" ${this.busy ? "disabled" : ""}>${emblem("course")}${esc(existing ? copy.resume : copy.begin)}</button>${this.ended ? `<p class="course-ended">${esc(copy.ended)}</p>` : ""}</section>`;
   }
 
   html() {

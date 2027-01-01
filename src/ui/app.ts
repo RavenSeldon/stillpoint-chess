@@ -52,7 +52,7 @@ import {
   type TransferPuzzle,
 } from "../data/content.js";
 import { classifyPattern, patternLabels } from "../core/learning/patterns.js";
-import { redCopy, emblem, quietArt, setQuietArt, artSwitch, redHeading, portals } from "./redlight.js";
+import { redCopy, emblem, actionIcon, quietArt, setQuietArt, artSwitch, redHeading, portals } from "./redlight.js";
 import { chooseWorld, worldCopy, worldNames } from "./worlds.js";
 import { mountPixy } from "./pixy.js";
 import { BoardView, type BlindTier } from "./board.js";
@@ -72,7 +72,10 @@ const esc = (s: unknown) =>
   );
 const $ = (id: string) => document.getElementById(id) as HTMLElement | null;
 function btn(id: string, label: string, variant = "", disabled = false) {
-  return `<button id="${id}" type="button" class="btn ${variant}" ${disabled ? "disabled" : ""}>${label}</button>`;
+  return `<button id="${id}" type="button" class="btn ${variant}" ${disabled ? "disabled" : ""}>${actionIcon(id)}${label}</button>`;
+}
+function modeButton(id: string, label: string, active: boolean) {
+  return `<button id="${id}" type="button" class="btn ${active ? "current" : ""}" aria-pressed="${active}">${actionIcon(id)}${label}</button>`;
 }
 function download(name: string, text: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([text], { type })),
@@ -943,7 +946,7 @@ export class App {
       <aside class="today-details" aria-labelledby="today-details-title">
         <div><h2 id="today-details-title">${esc(copy.glance)}</h2>
           <p>${esc(profile.recordedAttempts ? copy.evidenceDetail : copy.baselineDetail)}</p>
-          <div class="today-links"><button class="btn" type="button" data-view="path">${esc(copy.path)}</button></div>
+          <div class="today-links"><button class="btn" type="button" data-view="path">${emblem("path")}${esc(copy.path)}</button></div>
         </div>
         <div class="today-metrics"><div><b>${profile.recentAttempts}</b><span>${esc(copy.weeklyActivities)}</span></div>
           <div><b>${dueLines}</b><span>${esc(copy.dueOpeningLines)}</span></div></div>
@@ -1201,7 +1204,7 @@ export class App {
     const lines = entry.alternatives || [];
     const line = this.decisionLine();
     const tabs = lines.map((candidate, index) => `<button id="alternative-${candidate.rank}" type="button" class="alternative-tab ${index === this.decisionReview!.lineIndex ? "active" : ""}" data-alternative="${index}" aria-pressed="${index === this.decisionReview!.lineIndex}">${candidate.rank === 1 ? "Preferred" : `Alternative ${candidate.rank}`} · ${esc(candidate.san)}</button>`).join("");
-    const sequence = line ? line.pvSan.map((san, index) => `<button id="line-step-${index + 1}" type="button" class="line-move ${this.decisionReview!.step === index + 1 ? "current" : ""}" data-line-step="${index + 1}" aria-label="Show line through ${esc(san)}">${index % 2 === 0 ? `${Math.floor(index / 2) + 1}. ` : ""}${esc(san)}</button>`).join("") : "";
+    const sequence = line ? line.pvSan.map((san, index) => `<button id="line-step-${index + 1}" type="button" class="line-move ${this.decisionReview!.step === index + 1 ? "current" : ""}" data-line-step="${index + 1}" ${this.decisionReview!.step === index + 1 ? 'aria-current="step"' : ""} aria-label="Show line through ${esc(san)}">${index % 2 === 0 ? `${Math.floor(index / 2) + 1}. ` : ""}${esc(san)}</button>`).join("") : "";
     return `<section class="line-explorer" aria-labelledby="line-explorer-title"><span class="overline">DECISION EXPLORER</span><h3 id="line-explorer-title">Before ${esc(entry.played)}</h3><p class="helper">Compare the candidate moves, then step through one legal engine continuation.</p>${tabs ? `<div class="alternative-tabs" role="group" aria-label="Candidate moves">${tabs}</div>` : ""}${line ? `<p class="line-evaluation">White: ${esc(scoreText(line.score, "w"))} · depth ${line.depth} · ${line.nodes.toLocaleString()} nodes</p><div class="line-sequence" aria-label="Engine continuation">${sequence}</div><div class="button-row">${btn("line-prev", "← Previous", "", this.decisionReview.step === 0)}${btn("line-next", "Next →", "", this.decisionReview.step >= line.pvUci.length)}</div><p class="helper">Step ${this.decisionReview.step} of ${line.pvUci.length}. This PV is one engine continuation, not a forced prediction or an explanation of human intent.</p>` : `<p class="helper">No sufficiently deep alternative PV was stored. The arrow still marks the preferred move; limited evidence is not presented as a verdict.</p>`}<div class="button-row">${btn("decision-back", "Back to the current position", "primary")}</div></section>`;
   }
   private reviewHtml() {
@@ -1279,7 +1282,7 @@ export class App {
    <label class="check-line"><input id="coach-toggle" type="checkbox" ${this.coach ? "checked" : ""}> Live coach · experimental search evaluation</label>`;
     const side = this.beginnerGuide() + this.panel(
       "Your table",
-      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}${btn("copy-pgn", "Copy PGN")}</div><span id="copy-status" role="status" class="helper"></span><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div id="play-feedback">${this.playFeedbackHtml()}</div>`,
+      `${settings}<div class="button-row">${btn("new-game", "New game", "primary")}${btn("flip-board", "Flip board")}</div><div class="button-row">${this.selectedTime === "zen" ? btn("takeback", "Takeback") : ""}${btn("resign", "Resign", "danger")}${btn("claim-draw", "Claim draw")}</div><div class="button-row">${this.boardBlind === "blindfold" ? btn("peek", "Peek for 3s") : ""}${btn("export-pgn", "Export PGN")}${btn("copy-pgn", "Copy PGN")}</div><span id="copy-status" role="status" class="helper"></span><div class="section-rule"></div><label for="move-input" class="overline">MOVE INPUT</label><form id="move-form" class="inline-form"><input id="move-input" aria-label="Enter move in algebraic notation" placeholder="e4, Nf3, e2e4…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button type="submit" class="btn primary">Play</button></form><p class="helper">Tap two squares, drag a piece, or enter SAN/UCI.</p><details class="setup-details"><summary>Load custom FEN or PGN</summary><textarea id="setup-text" rows="3" aria-label="Custom FEN or PGN" placeholder="Paste a valid FEN or PGN here"></textarea>${btn("load-setup", "Load position")}</details><div id="play-feedback">${this.playFeedbackHtml()}</div>`,
       "PRACTICE AGAINST THE ENGINE",
     );
     return this.layout(
@@ -1732,6 +1735,13 @@ export class App {
     this.render();
     this.savePracticeRecovery();
   }
+  // Coaching can refresh the move list while the board still shows a replay.
+  private displayedPly = 0;
+  private markDisplayedPly(ply: number) {
+    this.displayedPly = ply;
+    this.root.querySelector("[data-replay][aria-current]")?.removeAttribute("aria-current");
+    this.root.querySelector(`[data-replay="${ply}"]`)?.setAttribute("aria-current", "step");
+  }
   private wirePlay(feedbackOnly = false) {
     const reviewing = Boolean(this.decisionView && this.decisionReview && this.decisionEntry());
     const entry = this.decisionEntry();
@@ -1749,6 +1759,7 @@ export class App {
       );
       this.bind("beginner-e4", () => this.makePlayMove("e4"));
     }
+    this.markDisplayedPly(feedbackOnly ? this.displayedPly : reviewing ? 0 : this.game.history.length);
     this.bind("decision-show", () => {
       this.decisionView = true;
       if (this.decisionReview) this.decisionReview.step = 0;
@@ -1935,6 +1946,7 @@ export class App {
     });
     this.bind("peek", () => {
       this.peekUntil = Date.now() + 3000;
+      this.markDisplayedPly(this.game.history.length);
       this.boardRender(this.game, true, {
         blind: "standard",
         onMove: (u: string) => this.makePlayMove(u),
@@ -1955,6 +1967,7 @@ export class App {
           fen = this.game.history[count - 1].after;
         const display = new Chess(fen);
         this.boardRender(display, false);
+        this.markDisplayedPly(count);
         this.announce(`Showing move ${count} from the game record`);
       }),
     );
@@ -1998,7 +2011,7 @@ export class App {
       g = this.openingGame(),
       stat = this.state.srs[line.id] || freshSrs();
     const selector = `<div class="field-row"><label for="opening-select">Opening</label><select id="opening-select">${openings.map((o) => `<option value="${o.id}" ${o.id === line.id ? "selected" : ""}>${esc(o.title)} · ${o.side === "w" ? "White" : "Black"}</option>`).join("")}</select></div>`;
-    const modes = `<div class="segment">${btn("walk-mode", "Walkthrough", this.openingMode === "walk" ? "current" : "")}${btn("drill-mode", "Recall drill", this.openingMode === "drill" ? "current" : "")}</div>`;
+    const modes = `<div class="segment">${modeButton("walk-mode", "Walkthrough", this.openingMode === "walk")}${modeButton("drill-mode", "Recall drill", this.openingMode === "drill")}</div>`;
     const next = line.moves[this.openingIndex];
     const isPlayersTurn = g.turn === line.side;
     const lesson = this.openingIndex
@@ -2257,7 +2270,7 @@ export class App {
     ]
       .map(
         ([id, name]) =>
-          `<button type="button" data-gym="${id}" class="subtab ${id === this.gym ? "active" : ""}">${name}</button>`,
+          `<button type="button" id="gym-tab-${id}" data-gym="${id}" aria-pressed="${id === this.gym}" class="subtab ${id === this.gym ? "active" : ""}">${name}</button>`,
       )
       .join("")}</div>`;
     let board = "",
@@ -2730,19 +2743,19 @@ export class App {
     const visible = this.visibleBlunders();
     const b = visible.find((item) => item.id === this.blunderId) || visible[0];
     const filters = (["due", "new", "relearning", "transfer", "retained", "all", "archived"] as const)
-      .map((id) => `<button type="button" data-bank-filter="${id}" class="subtab ${id === this.blunderFilter ? "active" : ""}">${{ due: "Due now", new: "New", relearning: "Relearning", transfer: "Needs transfer", retained: "Retained", all: "All", archived: "Archived" }[id]}</button>`).join("");
+      .map((id) => `<button type="button" id="bank-filter-${id}" data-bank-filter="${id}" aria-pressed="${id === this.blunderFilter}" class="subtab ${id === this.blunderFilter ? "active" : ""}">${{ due: "Due now", new: "New", relearning: "Relearning", transfer: "Needs transfer", retained: "Retained", all: "All", archived: "Archived" }[id]}</button>`).join("");
     if (!b) return this.layout("Blunder Bank", "05 / BLUNDERS", "A learning laboratory, not a mistake scoreboard.", "", this.panel("No positions in this view", `<div class="subtabs bank-filters">${filters}</div><p>Choose another view, or analyze a practice game to collect a teachable decision.</p>`));
     const active = this.state.activeAttempts[`blunder:${b.id}`];
     const hintLevel = active?.hintLevel || 0;
     const completed = this.blunderCompletion !== null;
     const showLesson = this.blunderShowLesson || hintLevel >= 5 || (completed && successfulOutcome(this.blunderCompletion!.outcome));
     const hintLabel = hintLevel >= 4 ? "Reveal & explain" : `Hint ${hintLevel + 1} of 5`;
-    const list = visible.map((item) => `<button class="bank-item ${item.id === b.id ? "chosen" : ""}" data-blunder="${item.id}"><span>${esc(item.title)}${item.starter ? " · starter" : ""}${item.nextDueTimestamp !== undefined && item.nextDueTimestamp <= Date.now() ? '<span class="due-badge">Due</span>' : ""}</span><small>${item.relearning ? "Relearning" : item.solved ? `${item.solved} independent` : "New"}${item.occurrences?.length ? ` · ${item.occurrences.length} occurrence${item.occurrences.length === 1 ? "" : "s"}` : ""}</small></button>`).join("");
+    const list = visible.map((item) => `<button class="bank-item ${item.id === b.id ? "chosen" : ""}" id="bank-record-${esc(item.id)}" data-blunder="${esc(item.id)}" aria-pressed="${item.id === b.id}"><span>${esc(item.title)}${item.starter ? " · starter" : ""}${item.nextDueTimestamp !== undefined && item.nextDueTimestamp <= Date.now() ? '<span class="due-badge">Due</span>' : ""}</span><small>${item.relearning ? "Relearning" : item.solved ? `${item.solved} independent` : "New"}${item.occurrences?.length ? ` · ${item.occurrences.length} occurrence${item.occurrences.length === 1 ? "" : "s"}` : ""}</small></button>`).join("");
     const offer = this.transferOffer;
     const offerText = offer?.novelty === "new" ? "An observed-new position is ready." : offer?.novelty === "unestablished" ? "A candidate is ready, but its novelty is unestablished." : "Only familiar practice is available; it will not count as new-position transfer.";
     const side = this.panel(
       "Observe → repair → understand",
-      `<div class="repair-steps" aria-label="Repair progress"><span class="current">Observe</span><span>Attempt</span><span>Understand</span><span>Transfer</span></div><p>${b.starter ? "This is a practice pattern, not one of your mistakes. Find checkmate in one move." : "This position came from your game. Look for a stronger continuation, without rushing."}</p><p class="coach-box">${b.starter ? "In the played example" : "In your game"}, the move was <b>${esc(b.bad)}</b>. Your first response is evidence; later comparison and retries do not rewrite it.</p><form id="blunder-move-form" class="inline-form"><input id="blunder-move" aria-label="Answer the blunder puzzle" placeholder="Best move, SAN or UCI" ${completed ? "disabled" : ""}><button class="btn primary" type="submit" ${completed ? "disabled" : ""}>Check</button></form><p class="helper">${esc(this.blunderFeedback || this.blunderHintText(b, hintLevel))}</p>${showLesson ? this.moveLesson(b.fen, b.best, this.blunderLesson(b)) : ""}${personalLessonRef(b) ? `<div class="related-lesson">${btn("blunder-related", esc(practiceExtraCopy[this.state.settings.language].relatedLesson))}<p>${esc(practiceExtraCopy[this.state.settings.language].relatedLessonDetail)}</p></div>` : ""}<div class="button-row">${completed ? btn("blunder-retry", "Retry from the original position", "primary") : btn("blunder-hint", hintLabel)}${b.archived ? btn("blunder-restore", "Restore") : btn("blunder-archive", "Archive")}${btn("blunder-defer", "Defer 3 days")}${btn("blunder-delete", "Delete record")}</div>${offer ? `<div class="section-rule"></div><p class="decision-note">${esc(offerText)}</p><div class="button-row">${btn("transfer-start", offer.novelty === "new" ? "Start transfer test" : "Practice the pattern", "primary")}</div>` : ""}<div class="section-rule"></div><div class="subtabs bank-filters">${filters}</div><div class="button-row">${btn("blunder-recommended", "Recommended review", "primary")}</div><h3>Positions · ${visible.length}</h3><div class="bank-list">${list}</div>`,
+      `<div class="repair-steps" aria-label="Repair progress"><span class="current">Observe</span><span>Attempt</span><span>Understand</span><span>Transfer</span></div><p>${b.starter ? "This is a practice pattern, not one of your mistakes. Find checkmate in one move." : "This position came from your game. Look for a stronger continuation, without rushing."}</p><p class="coach-box">${b.starter ? "In the played example" : "In your game"}, the move was <b>${esc(b.bad)}</b>. Your first response is evidence; later comparison and retries do not rewrite it.</p><form id="blunder-move-form" class="inline-form"><input id="blunder-move" aria-label="Answer the blunder puzzle" placeholder="Best move, SAN or UCI" ${completed ? "disabled" : ""}><button class="btn primary" type="submit" ${completed ? "disabled" : ""}>Check</button></form><p class="helper">${esc(this.blunderFeedback || this.blunderHintText(b, hintLevel))}</p>${showLesson ? this.moveLesson(b.fen, b.best, this.blunderLesson(b)) : ""}${personalLessonRef(b) ? `<div class="related-lesson">${btn("blunder-related", esc(practiceExtraCopy[this.state.settings.language].relatedLesson))}<p>${esc(practiceExtraCopy[this.state.settings.language].relatedLessonDetail)}</p></div>` : ""}<div class="button-row">${completed ? btn("blunder-retry", "Retry from the original position", "primary") : btn("blunder-hint", hintLabel)}${b.archived ? btn("blunder-restore", "Restore") : btn("blunder-archive", "Archive")}${btn("blunder-defer", "Defer 3 days")}${btn("blunder-delete", "Delete record", "danger")}</div>${offer ? `<div class="section-rule"></div><p class="decision-note">${esc(offerText)}</p><div class="button-row">${btn("transfer-start", offer.novelty === "new" ? "Start transfer test" : "Practice the pattern", "primary")}</div>` : ""}<div class="section-rule"></div><div class="subtabs bank-filters">${filters}</div><div class="button-row">${btn("blunder-recommended", "Recommended review", "primary")}</div><h3>Positions · ${visible.length}</h3><div class="bank-list">${list}</div>`,
       "PATTERNS, NOT PUNISHMENT",
     );
     return this.layout("Blunder Bank", "05 / BLUNDERS", "Turn a verified decision into durable understanding.", this.boardShell(`<span>${b.starter ? "STARTER EXAMPLE" : "FROM YOUR GAMES"}</span><span>${esc(b.title)}</span>`), side, "Hints and answer exposure remain attached to the attempt, including after navigation or reload.");
@@ -3017,7 +3030,7 @@ export class App {
     ).join("");
     const selector = `<div class="field-row master-choice"><label for="master-select">Master game</label>
       <select id="master-select" translate="no">${options}</select></div>
-      <div class="segment">${btn("study-mode", "Study", guessing ? "" : "current")}${btn("guess-mode", "Guess the move", guessing ? "current" : "")}</div>`;
+      <div class="segment">${modeButton("study-mode", "Study", !guessing)}${modeButton("guess-mode", "Guess the move", guessing)}</div>`;
     // In guess mode omit the full score, result and teaching text until revealed.
     let detail: string;
     if (guessing) {
@@ -3036,7 +3049,7 @@ export class App {
         <h3><span translate="no">${Math.floor(index / 2) + 1} · </span><span>${turn}</span></h3>${answer}`;
     } else {
       const chips = moves.map((m, i) =>
-        `<button data-master-ply="${i + 1}" class="move-chip ${index === i + 1 ? "selected-chip" : ""}">${i % 2 === 0 ? Math.floor(i / 2) + 1 + ". " : ""}${esc(m.san)}</button>`
+        `<button id="master-ply-${i + 1}" data-master-ply="${i + 1}" ${index === i + 1 ? 'aria-current="step"' : ""} class="move-chip ${index === i + 1 ? "selected-chip" : ""}">${i % 2 === 0 ? Math.floor(i / 2) + 1 + ". " : ""}${esc(m.san)}</button>`
       ).join("");
       detail = `<p class="helper" translate="no">${esc(master.white)} — ${esc(master.black)} · ${master.year} · ${master.result}</p>
         <div class="button-row">${btn("master-prev", "← Back", "", !index)}${btn("master-next", "Forward →", "primary", index === moves.length)}</div>
@@ -3175,7 +3188,7 @@ export class App {
     const panel = this.panel(
       "Your data stays here",
       `${summary}<p>No game, position, or learning signal is sent to an analysis service. Current results are stored in this browser’s IndexedDB; a temporary practice snapshot is kept in local storage for 10 minutes. Clearing browser storage or uninstalling may remove them; export a backup first.</p>
-   <div class="button-row">${btn("export-backup", "Export JSON backup", "primary")}<label for="import-backup" class="btn">Import backup</label><input id="import-backup" class="sr-only" type="file" accept="application/json,.json"></div><p class="helper">Imports are validated before they replace or merge with current data.</p><div class="section-rule"></div>${this.languageControl("language-select")}${this.languagePreviewHtml()}<p class="helper" lang="${esc(languageTags[this.state.settings.language])}">${esc(scopeNotes[this.state.settings.language])}</p><label class="check-line"><input id="setting-coords" type="checkbox" ${s.settings.coords ? "checked" : ""}> Show board coordinates</label><label class="check-line"><input id="setting-guidance" type="checkbox" ${s.settings.guidance ? "checked" : ""}> Beginner guidance and plain-language move lessons</label><p class="helper">Turn guidance off to hide onboarding and extended explanations. Core controls, answers, engine reviews, and progress remain available.</p><label class="check-line"><input id="setting-large-text" type="checkbox" ${s.settings.largeText ? "checked" : ""}> Larger interface text</label><label class="check-line"><input id="setting-reduce-motion" type="checkbox" ${s.settings.reduceMotion ? "checked" : ""}> Reduce animations and smooth scrolling</label><div class="section-rule"></div>${btn("clear-data", "Clear all local progress", "danger")}<div class="section-rule"></div>${this.installHtml()}`,
+   <div class="button-row">${btn("export-backup", "Export JSON backup", "primary")}<label for="import-backup" class="btn">${emblem("upload")}Import backup</label><input id="import-backup" class="sr-only" type="file" accept="application/json,.json"></div><p class="helper">Imports are validated before they replace or merge with current data.</p><div class="section-rule"></div>${this.languageControl("language-select")}${this.languagePreviewHtml()}<p class="helper" lang="${esc(languageTags[this.state.settings.language])}">${esc(scopeNotes[this.state.settings.language])}</p><label class="check-line"><input id="setting-coords" type="checkbox" ${s.settings.coords ? "checked" : ""}> Show board coordinates</label><label class="check-line"><input id="setting-guidance" type="checkbox" ${s.settings.guidance ? "checked" : ""}> Beginner guidance and plain-language move lessons</label><p class="helper">Turn guidance off to hide onboarding and extended explanations. Core controls, answers, engine reviews, and progress remain available.</p><label class="check-line"><input id="setting-large-text" type="checkbox" ${s.settings.largeText ? "checked" : ""}> Larger interface text</label><label class="check-line"><input id="setting-reduce-motion" type="checkbox" ${s.settings.reduceMotion ? "checked" : ""}> Reduce animations and smooth scrolling</label><div class="section-rule"></div>${btn("clear-data", "Clear all local progress", "danger")}<div class="section-rule"></div>${this.installHtml()}`,
       "PRIVACY BY DESIGN",
     );
     return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${appearance}<div class="settings-data">${panel}</div><div class="panel settings-status"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, six colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;

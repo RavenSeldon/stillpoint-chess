@@ -61,7 +61,7 @@ with TemporaryDirectory() as temp:
             for theme in ("indigo", "paper", "forest", "ember", "cosmos")
             for room in ("hero", "pixy", "openings", "masters")
         )
-        missing = (scenes | {"./board-access.css", "./index.html"}) - set(items)
+        missing = (scenes | {"./board-access.css", "./controls.css", "./index.html"}) - set(items)
         assert not missing, f"Missing offline trainer assets: {sorted(missing)}"
         for scene in scenes:
             header = (target / scene).read_bytes()[:12]

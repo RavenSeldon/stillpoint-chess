@@ -1,6 +1,7 @@
 import { Chess } from "../core/chess/Chess.js";
 import type { LessonLanguage } from "../core/learning/languages.js";
 import { pixyStudies } from "../data/pixy.js";
+import { emblem } from "./redlight.js";
 import { BoardView, boardKeys } from "./board.js";
 
 const copy = {
@@ -44,8 +45,8 @@ export function mountPixy(root: HTMLElement, language: LessonLanguage, coords = 
         <p id="pixy-note"></p>
       </div>
       <div class="pixy-actions">
-        <button type="button" class="btn" id="pixy-hint"></button>
-        <button type="button" class="btn" id="pixy-reset">${t.reset}</button>
+        <button type="button" class="btn" id="pixy-hint">${emblem("spark")}<span></span></button>
+        <button type="button" class="btn" id="pixy-reset">${emblem("restart")}${t.reset}</button>
       </div>
       <div class="pixy-nav">
         <button type="button" class="btn" id="pixy-prev">← ${t.back}</button>
@@ -60,6 +61,7 @@ export function mountPixy(root: HTMLElement, language: LessonLanguage, coords = 
   const message = get("message");
   const note = get("note");
   const hint = get("hint");
+  const hintLabel = hint.querySelector("span")!;
   const reset = get("reset");
   let index = 0;
   let game: Chess;
@@ -91,7 +93,7 @@ export function mountPixy(root: HTMLElement, language: LessonLanguage, coords = 
     get("turn").textContent = turn;
     message.textContent = `${turn} · ${t.task}`;
     note.textContent = context ?? "";
-    hint.textContent = t.hint;
+    hintLabel.textContent = t.hint;
     hint.hidden = false;
     reset.hidden = true;
     paint();
@@ -121,7 +123,7 @@ export function mountPixy(root: HTMLElement, language: LessonLanguage, coords = 
     helpful = true;
     const [, clue, , context] = study.notes[language];
     note.textContent = context ? context + " " + clue : clue;
-    hint.textContent = t.show;
+    hintLabel.textContent = t.show;
   };
   reset.onclick = () => {
     visit(index);

@@ -29,7 +29,9 @@ async function check(engine) {
       const other = await caches.open("stillpoint-0123456789ab");
       await other.put("/another-app/index.html", new Response("Other app"));
       await other.put(root, new Response("Stale directory"));
-      await other.put(new URL("board-access.css", root), new Response("Stale stylesheet"));
+      for (const sheet of ["board-access.css", "controls.css"]) {
+        await other.put(new URL(sheet, root), new Response("Stale stylesheet"));
+      }
     }, solo);
     await page.goto(solo);
     await expect(home).toBeVisible();
@@ -39,6 +41,7 @@ async function check(engine) {
     await page.reload();
     await expect(home).toBeVisible();
     await expect(page.locator("#themes")).toBeVisible();
+    await expect(page.locator("[data-portal=play] svg")).toHaveCSS("border-radius", "50%");
     expect(await page.evaluate(async () => (await (await fetch("board-access.css")).text()).includes(".board-grid"))).toBe(true);
     expect(await page.evaluate(async () => (await caches.keys()).includes("stillpoint-0123456789ab"))).toBe(true);
     await page.goto(solo + "?from=bookmark");

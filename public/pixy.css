@@ -17,10 +17,9 @@
 #pixy-study #pixy-note { margin:12px 0 0; max-width:42ch; line-height:1.55 }
 #pixy-study #pixy-note:empty, #pixy-study [hidden] { display:none }
 #pixy-study .pixy-actions, #pixy-study .pixy-nav { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px }
-#pixy-study .pixy-actions .btn { flex:1; border-color:var(--accent); color:var(--accent) }
+#pixy-study .pixy-actions .btn { flex:1 }
 #pixy-study .pixy-nav { border-top:1px solid var(--line); padding-top:14px; justify-content:space-between }
-#pixy-study .pixy-nav .btn { border:0; background:transparent; padding:8px 4px; color:var(--text) }
-#pixy-study .pixy-nav .btn:hover { color:var(--accent); text-decoration:underline; text-underline-offset:.3em }
+#pixy-study .pixy-nav .btn { flex:1 1 auto; padding:8px 12px }
 #pixy-study .btn { font-size:.92em }
 #pixy-study .promotion-choices { width:min(90%, 320px); gap:6px }
 #pixy-study .promotion-choice { width:calc((100% - 18px) / 4) }

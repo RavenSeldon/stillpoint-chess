@@ -1,0 +1,253 @@
+/* First Light 2 · Controls. Never style a board square as a command. */
+body {
+  --key-edge:color-mix(in srgb,var(--mark) 59%,var(--panel));
+  --key-fill:color-mix(in srgb,var(--mark) 5%,var(--panel));
+  --key-light:color-mix(in srgb,var(--mark) 7%,transparent);
+  --key-shade:#0002;
+  --key-rim:inset 0 1px 0 #fff1, 0 2px 3px var(--key-shade);
+  --key-surface:linear-gradient(165deg,var(--key-light),transparent 64%), var(--key-fill);
+  --key-ink:var(--mark);
+  --key-active:color-mix(in srgb,var(--mark) 14%,var(--panel));
+}
+body:is([data-theme=paper],[data-theme=ember]) {
+  --key-edge:color-mix(in srgb,var(--mark) 72%,var(--panel));
+  --key-shade:#48152d0f;
+  --key-fill:var(--panel);
+  --key-light:#fff9;
+  --key-active:color-mix(in srgb,var(--mark) 12%,var(--panel));
+}
+:is(.btn,.subtab,.alternative-tab,.bank-item,.line-move,.move-chip,.nav-link,
+    .red-portal,.guide-close,.world-close,.world-options button,button.brand-symbol,
+    #all-rooms,#quiet-art,.promotion-cancel,.promotion-choice) {
+  transition:border-color .14s, color .14s, background-color .14s, box-shadow .14s;
+}
+:is(.btn,.subtab,.alternative-tab,.bank-item,.line-move,.move-chip) {
+  min-width:0;
+  overflow-wrap:anywhere;
+  text-wrap:pretty;
+}
+.btn, .subtab, .alternative-tab, .world-close, .guide-close, #all-rooms, #quiet-art {
+  border:1px solid var(--key-edge);
+  color:var(--text);
+  background:var(--key-surface);
+  box-shadow:var(--key-rim);
+}
+.btn, .subtab, .alternative-tab {
+  min-height:44px;
+  border-radius:13px;
+  padding:10px 15px;
+  gap:8px;
+  font:600 .875rem/1.35 var(--font-ui);
+  letter-spacing:.003em;
+  cursor:pointer;
+}
+select, input:not([type=checkbox]):not([type=file]) { border-radius:11px; }
+.button-row:has(#new-game,#resign,#export-pgn,#master-next,#opening-next) .btn { flex:1 1 auto; }
+.button-row:has(#resign) .btn { padding-inline:10px; }
+.button-row:has(#blunder-delete) .btn { flex:1 1 10rem; }
+.btn > .rl-icon { color:var(--key-ink); width:18px; height:18px; stroke-width:1.8; pointer-events:none; }
+.btn.primary, #pixy-hint {
+  --key-ink:currentColor;
+  font-weight:680;
+  color:var(--on-accent);
+  border:1px solid color-mix(in srgb,var(--trim) 55%,var(--text));
+  background:var(--sunrise);
+  box-shadow:inset 0 1px 0 #fff4,inset 0 -2px 1px #2e072317,
+    0 2px 4px var(--key-shade),0 4px 16px color-mix(in srgb,var(--mark) 10%,transparent);
+}
+body:is([data-theme=paper],[data-theme=ember]) :is(.btn.primary,#pixy-hint) {
+  border-color:var(--trim);
+}
+.btn.danger {
+  --key-ink:currentColor;
+  color:var(--danger);
+  background:var(--panel);
+  border-color:color-mix(in srgb,var(--danger) 73%,var(--panel));
+  box-shadow:none;
+}
+body:is([data-theme=paper],[data-theme=ember]) .btn.danger {
+  color:color-mix(in srgb,var(--danger) 78%,var(--text));
+}
+
+/* An eclipse at the end of the main action. Fine concentric lines echo the
+   orbital paths in the artwork. The play label stays the widest part. */
+.red-hero .red-actions .btn { border-radius:999px; }
+.red-hero .red-actions .btn.primary {
+  --orbit:26px;
+  gap:21px;
+  padding-inline:26px 8px;
+  background:radial-gradient(circle at calc(100% - var(--orbit)) 50%,
+    transparent 22px,#fff5 22.5px,transparent 23.5px 27px,#fff4 27.5px,transparent 28.5px),var(--sunrise);
+  box-shadow:inset 0 1px 0 #fff4,inset 0 -2px 2px #3416231f,
+    0 3px 7px var(--key-shade),0 4px 24px color-mix(in srgb,var(--mark) 18%,transparent);
+}
+.red-actions .btn.primary svg, .red-portal > svg {
+  width:36px; height:36px; padding:7px;
+  color:var(--mark); background:var(--room);
+  border:1px solid var(--key-edge); border-radius:50%;
+  stroke-width:1.85;
+  box-shadow:0 1px 4px var(--key-shade),inset 0 0 0 2px var(--key-light);
+}
+.red-actions .btn.primary svg { border-color:transparent; }
+.red-actions #themes {
+  gap:9px;
+  border-color:var(--key-edge);
+  background:var(--key-surface);
+}
+.red-actions #themes svg { width:21px; height:21px; stroke-width:1.7; }
+.today-focus .button-row .btn { min-height:46px; }
+.today-focus .btn:not(.primary) { background:var(--panel); }
+.today-links .btn { border-radius:999px; }
+.red-portal { box-shadow:0 3px 9px var(--key-shade); }
+.red-portal > svg { flex:none; }
+.world-options button {
+  border-color:var(--key-edge);
+  background:var(--key-surface);
+  box-shadow:var(--key-rim);
+  border-radius:15px;
+}
+.world-options button[aria-pressed=true] {
+  background:var(--key-active);
+  box-shadow:0 0 0 2px var(--mark);
+}
+.world-options button[aria-pressed=true] .world-name { color:var(--key-ink); }
+.world-options button svg { padding:3px; border-color:var(--room); box-shadow:0 1px 6px #10041247; }
+.world-picture { border-bottom:1px solid var(--line); }
+.world-close,.guide-close,#all-rooms { border-radius:50%; }
+.brand ben-music, button.brand-symbol {
+  color:var(--key-ink);
+  border-radius:50%;
+  background:var(--key-surface);
+  box-shadow:var(--key-rim);
+}
+.brand ben-music { width:44px; height:44px; align-items:center; justify-content:center; }
+.brand button.brand-symbol { width:44px; height:44px; }
+.guide-close { font-weight:400; font-size:21px; margin:-6px -6px 0 0; }
+#quiet-art svg,#all-rooms svg { color:var(--key-ink); }
+#all-rooms[aria-expanded=true] { background:var(--key-active); border-color:var(--mark); }
+
+/* A soft rail for navigation, and the same four-point star as the masthead. */
+.nav-link { gap:10px; border-radius:12px; }
+.nav-label { min-width:0; overflow-wrap:anywhere; }
+.nav-glyph { flex:none; }
+.nav-link.active {
+  background:linear-gradient(108deg,var(--key-active),var(--key-fill));
+  color:var(--mark);
+  border-color:color-mix(in srgb,var(--mark) 44%,var(--sidebar));
+  box-shadow:inset 0 1px var(--key-light);
+  font-weight:650;
+}
+.nav-link.active::after {
+  content:""; flex:none; margin-left:auto;
+  width:12px; height:12px;
+  background:var(--trim);
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+}
+.segment {
+  border-radius:16px; padding:5px; gap:5px;
+  border:1px solid var(--line); background:var(--bg);
+}
+.segment .btn {
+  padding-inline:9px;
+  border-radius:11px;
+  box-shadow:none;
+  background:transparent;
+  border-color:transparent;
+}
+.subtab { border-radius:999px; padding-inline:14px; }
+.alternative-tab { font-size:.8125rem; padding:8px; }
+.bank-item { min-height:44px; border-radius:10px; }
+.line-move,.move-chip {
+  border:1px solid color-mix(in srgb,var(--mark) 34%,var(--panel));
+  border-radius:9px;
+  font:400 .8125rem/1.3 var(--font-mono);
+  background:var(--key-fill);
+  color:var(--text);
+  min-height:36px; min-width:40px;
+}
+.btn.current, .subtab.active, .alternative-tab.active, .bank-item.chosen,
+.line-move.current, .move-chip:is(.selected-chip,[aria-current=step]) {
+  color:var(--text);
+  background:var(--key-active);
+  border-color:var(--mark);
+  box-shadow:inset 0 -2px 0 var(--mark);
+}
+:is(.line-move,.move-chip)[aria-current=step] { text-decoration:underline; text-underline-offset:.23em; }
+.bank-item.chosen small { color:var(--text); }
+.promotion-cancel { min-height:44px; border-color:#fff9; background:#17141f; }
+.promotion-choice { box-shadow:0 2px 7px #0003; }
+.promotion-choice:hover { border-color:var(--mark); }
+@media (forced-colors:none) {
+  .promotion-choice:hover { box-shadow:0 0 0 2px #17141f,0 0 0 4px white; }
+}
+@media (pointer:coarse) {
+  .move-chip,.line-move { min-width:44px; min-height:44px; }
+}
+@media (hover:hover) {
+  :is(button:enabled,label).btn:not(.primary,.danger,#pixy-hint):hover,
+  :is(.subtab,.alternative-tab,.bank-item,.move-chip,.line-move,.guide-close,.world-close,#quiet-art,#all-rooms):enabled:hover {
+    background:var(--key-active); color:var(--text); border-color:var(--mark);
+  }
+  .btn.primary:enabled:hover, #pixy-hint:hover, .btn.danger:enabled:hover,
+  .red-portal:hover, .world-options button:hover {
+    border-color:var(--text);
+    box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--mark),0 4px 18px var(--key-light);
+  }
+  .red-portal:hover > svg { color:var(--on-accent); background:var(--sunrise); }
+}
+:is(.btn,.subtab,.alternative-tab,.bank-item,.line-move,.move-chip,.nav-link,.red-portal,
+    .world-options button,.world-close,.guide-close,#quiet-art,#all-rooms):enabled:active, label.btn:active {
+  box-shadow:inset 0 3px 6px #17061140;
+}
+:is(.btn,.subtab,.alternative-tab,.line-move,.move-chip,.bank-item):disabled {
+  opacity:1;
+  color:var(--muted);
+  background:var(--panel-soft);
+  border:1px dashed var(--key-edge);
+  box-shadow:none;
+}
+.btn:disabled > .rl-icon { color:inherit; }
+:is(.btn,.subtab,.alternative-tab,.bank-item,.line-move,.move-chip,.nav-link,
+    .red-portal,.world-options button,.world-close,.guide-close,button.brand-symbol,:where(#quiet-art,#all-rooms)):focus-visible,
+label.btn:has(+ input:focus-visible) {
+  outline:3px solid var(--trim);
+  outline-offset:3px;
+}
+:is(.nav-link,.bank-item,.move-chip,.line-move):focus-visible { outline-offset:-4px; }
+body[data-text-size=large] :is(.btn,.subtab,.alternative-tab,.move-chip,.line-move) { font-size:1rem; }
+@media (max-width:980px) {
+  /* Keep keyboard focus below the sticky, two-row phone header. */
+  .main-content :is(.btn,.subtab,.alternative-tab,.bank-item,.red-portal,.guide-close,#quiet-art) { scroll-margin-top:124px; }
+  .nav-link { gap:7px; padding-inline:10px; }
+  .nav-link.active::after { display:none; }
+}
+@media (max-width:620px) {
+  .red-hero .red-actions .btn.primary { --orbit:22px; gap:18px; padding-inline:18px 6px; }
+  .red-actions .btn.primary svg, .red-portal > svg { width:32px; height:32px; padding:6px; }
+  .btn, .subtab { padding-inline:12px; }
+  .today-focus .button-row .btn { padding-inline:10px; gap:6px; flex:1 1 auto; }
+  .today-focus .btn svg { width:16px; height:16px; }
+}
+@media (max-width:374px) {
+  .red-hero .red-actions .btn.primary { padding-inline-start:14px; }
+  .today-focus .button-row .btn { padding-inline:9px; gap:5px; }
+}
+body[data-art=quiet] {
+  --key-surface:var(--panel);
+  --key-rim:none;
+  --sunrise:var(--mark);
+}
+[data-art=quiet] .nav-link.active { background:var(--key-active); box-shadow:none; }
+[data-art=quiet] .nav-link.active::after { display:none; }
+[data-art=quiet] :is(.red-portal,.btn.primary,#pixy-hint):not(:hover,:active) { box-shadow:none; }
+[data-art=quiet] .red-hero .red-actions .btn.primary { background:var(--mark); }
+
+@media (forced-colors:active) {
+  :is(.btn,.nav-link,.move-chip,.line-move,.bank-item,.alternative-tab,.subtab) { border-color:ButtonText; }
+  :is(.btn,.nav-link,.line-move,.move-chip,.bank-item,.subtab,.alternative-tab,.world-options button):is([aria-current],[aria-pressed=true],.active) {
+    border-color:Highlight;
+    text-decoration:underline;
+  }
+  :is(.btn,.subtab):disabled { border-color:GrayText; }
+  label.btn:has(+ input:focus-visible), button:not(.square):focus-visible { outline-color:Highlight; }
+}
