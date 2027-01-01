@@ -75,11 +75,27 @@ test("piece artwork and visibility modes preserve the playable board", async ({ 
   await page.locator("#blind-choice").selectOption("discs");
   await expect(page.locator(".piece.disc")).toHaveCount(32);
   await expect(page.locator(".piece-image")).toHaveCount(0);
+  for (const square of ["e2", "e7"]) {
+    const disc = page.locator(`[data-square="${square}"]`);
+    await expect(disc).toHaveAccessibleName(`${square}, occupied`);
+    await disc.click();
+    await expect(disc).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".legal-target, .capture-target")).toHaveCount(0);
+    await disc.press("Escape");
+  }
   await page.locator("#blind-choice").selectOption("blindfold");
   await expect(page.locator(".piece")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "e2, White pawn", exact: true })).toBeVisible();
+  for (const square of ["e2", "e4"]) {
+    const button = page.locator(`[data-square="${square}"]`);
+    await expect(button).toHaveAccessibleName(square);
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".legal-target, .capture-target, .recent")).toHaveCount(0);
+    await button.press("Escape");
+  }
   await page.locator("#blind-choice").selectOption("standard");
   await expect(page.locator(".piece-image")).toHaveCount(32);
+  await expect(page.getByRole("button", { name: "e2, White pawn", exact: true })).toBeVisible();
 });
 
 test("production app, engine, and training reload while offline", async ({ page, context }) => {

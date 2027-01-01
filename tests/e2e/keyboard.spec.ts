@@ -39,6 +39,14 @@ async function tabUntilFocused(page: Page, target: string, limit: number) {
   throw new Error(`Never reached ${target} by keyboard within ${limit} tab stops`);
 }
 
+// A fresh white-facing board is a single Tab stop at its top left.
+async function enterBoard(page: Page, square: string) {
+  await tabUntilFocused(page, "square:a8", 90);
+  for (let row = 8; row > Number(square[1]); row--) await page.keyboard.press("ArrowDown");
+  for (let col = 0; col < "abcdefgh".indexOf(square[0]); col++) await page.keyboard.press("ArrowRight");
+  await expect(page.locator(`[data-square="${square}"]`)).toBeFocused();
+}
+
 test("skip link and every main view are reachable by keyboard alone", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.keyboard.press(tabKey(page));
@@ -79,13 +87,13 @@ test("a complete keyboard-only move works: input form and board squares", async 
 
   // Path two: tap-free square selection on the board itself.
   await page.getByRole("button", { name: "New game", exact: true }).click();
-  await tabUntilFocused(page, "square:e2", 90);
+  await enterBoard(page, "e2");
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-square="e2"]')).toHaveAttribute("aria-pressed", "true");
-  // After selection the board re-renders; when focus restore works the legal
-  // targets sit a couple of stops away, and the generous limit also covers a
-  // full wrap from the top of the page.
-  await tabUntilFocused(page, "square:e4", 60);
+  // The first Tab after selection should jump directly to a legal destination.
+  await page.keyboard.press(tabKey(page));
+  await expect(page.locator('[data-square="e4"]')).toBeFocused();
+  await expect(page.locator('[data-square="e4"]')).toHaveAccessibleDescription("Legal destination");
   await page.keyboard.press("Enter");
   await expect(page.locator(".move-chip").first()).toContainText("e4", { timeout: 30_000 });
 });
@@ -97,9 +105,10 @@ test("promotion chooser offers all four pieces and respects Escape", async ({ pa
   await page.locator("#setup-text").fill("8/2P5/8/8/8/4k3/8/4K3 w - - 0 1");
   await page.getByRole("button", { name: "Load position" }).click();
 
-  await tabUntilFocused(page, "square:c7", 90);
+  await enterBoard(page, "c7");
   await page.keyboard.press("Enter");
-  await tabUntilFocused(page, "square:c8", 60);
+  await page.keyboard.press(tabKey(page));
+  await expect(page.locator('[data-square="c8"]')).toBeFocused();
   await page.keyboard.press("Enter");
 
   const chooser = page.getByRole("dialog", { name: /Choose the piece to promote/ });
@@ -113,14 +122,62 @@ test("promotion chooser offers all four pieces and respects Escape", async ({ pa
   await expect(page.locator('[data-square="c8"]')).toHaveAttribute("aria-label", /empty/);
 
   // Reopen and choose the rook by keyboard: underpromotion must be real.
-  await tabUntilFocused(page, "square:c7", 90);
+  await expect(page.locator('[data-square="c7"]')).toBeFocused();
   await page.keyboard.press("Enter");
-  await tabUntilFocused(page, "square:c8", 60);
+  await page.keyboard.press(tabKey(page));
+  await expect(page.locator('[data-square="c8"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press(tabKey(page)); // queen → rook
   await expect(page.getByRole("button", { name: "Promote to rook" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-square="c8"]')).toHaveAttribute("aria-label", /White rook/);
+});
+
+test("arrows respect board edges and orientation, Escape returns to the selected square, Tab exits", async ({ page }) => {
+  await openPlay(page);
+  const at = (square: string) => page.locator(`[data-square="${square}"]`);
+  await expect(page.locator('.square[tabindex="0"]')).toHaveCount(1);
+  await at("a7").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(at("a7")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(at("a8")).toBeFocused();
+  await page.locator("#flip-board").click();
+  await at("h1").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(at("g2")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(at("g2")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(at("g3")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(at("g2")).toBeFocused();
+  await expect(at("g2")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".legal-target")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  for (const target of ["g3", "g4"]) {
+    await page.keyboard.press(tabKey(page));
+    await expect(at(target)).toBeFocused();
+  }
+  await page.keyboard.press(tabKey(page));
+  await expect(page.locator(".square:focus")).toHaveCount(0);
+});
+
+test("Pixy shares board keys and describes an en passant capture on an empty square", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-portal="pixy"]').click();
+  for (let i = 0; i < 4; i++) await page.locator("#pixy-next").click();
+  await page.locator('[data-square="e5"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowLeft");
+  const capture = page.locator('[data-square="d6"]');
+  await expect(capture).toBeFocused();
+  await expect(capture).toHaveClass(/capture-target/);
+  await expect(capture).toHaveAccessibleDescription("Legal capture");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#pixy-message")).toContainText("exd6#");
 });
 
 test("focus survives the app's full re-renders", async ({ page }) => {

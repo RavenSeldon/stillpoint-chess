@@ -1,0 +1,99 @@
+/* Keep functional contrast independent of the illustrations. */
+[data-theme=paper] :is(.navigation,.workspace-grid,.learning-grid,.today-focus,.today-details,.pixy-card) {
+  --accent:#575991;
+  --secondary:#57598f;
+  --gold:#77540b;
+}
+[data-theme=ember] :is(.navigation,.workspace-grid,.learning-grid,.today-focus,.today-details,.pixy-card) {
+  --accent:#93452c;
+  --secondary:#72538b;
+  --gold:#7b5706;
+}
+body:is([data-theme=paper],[data-theme=ember]) .nav-link.active { color:var(--text); }
+.nav-link:focus-visible, .move-chip:focus-visible { outline-offset:-3px; }
+:is(.move-chip.selected-chip,.subtab.active,.segment .btn.current) {
+  text-decoration:underline;
+  text-underline-offset:.23em;
+}
+input::placeholder { opacity:1; }
+body:is([data-theme=paper],[data-theme=ember]) { --field-strength:76%; }
+:is(.workspace-grid,.course-unit-field,.today-focus) :is(input:not([type=checkbox]),select):not(:hover) {
+  border-color:color-mix(in srgb, var(--muted) var(--field-strength,62%), var(--panel-soft));
+}
+
+/* Slightly deepen three palettes so adjacent squares reach 3:1. */
+body[data-theme=paper] { --board-dark:#8780a9; }
+body[data-theme=forest] { --board-dark:#698772; }
+body[data-theme=ember] { --board-dark:#b3745a; }
+.board-grid { --marker:#141621; }
+.board-grid .piece.disc { -webkit-text-stroke:1.5px var(--marker); }
+.board-grid :is(.rank-label,.file-label) { font-size:clamp(9px,.9vw,12px); }
+[data-text-size=large] .board-grid :is(.rank-label,.file-label) { font-size:clamp(10px,1.2vw,15px); }
+.board-grid .rank-label { left:1px; top:1px; }
+.board-grid .file-label { right:1px; bottom:1px; }
+
+/* A solid dot for a move, a hollow ring for a capture. Keep both visible
+   on either square color, beside the keyboard focus outline. */
+.board-grid .square.legal-target::after {
+  background:var(--marker);
+  box-shadow:0 0 0 1px white;
+}
+.board-grid .square.capture-target::after {
+  box-sizing:border-box;
+  width:92%;
+  background:transparent;
+  border:clamp(3px,.37vw,6px) solid var(--marker);
+  box-shadow:0 0 0 1px white, inset 0 0 0 1px white;
+}
+.square.recent:not(.target,.hint-highlight,.path-square)::before {
+  content:"";
+  position:absolute;
+  top:0; right:0;
+  width:22%; aspect-ratio:1;
+  background:var(--marker);
+  clip-path:polygon(0 0,100% 0,100% 100%);
+  pointer-events:none;
+}
+.square:is(.hint-highlight,.target,.path-square)::before {
+  content:"";
+  position:absolute;
+  inset:3px;
+  border:2px dashed var(--marker);
+  pointer-events:none;
+}
+.board-grid .square:focus-visible {
+  outline:2px solid white;
+  outline-offset:-4px;
+  box-shadow:inset 0 0 0 5px var(--marker);
+}
+.board-grid .square.selected:focus-visible { outline-style:dashed; }
+.board-arrow { filter:drop-shadow(0 0 1px #121420) drop-shadow(0 0 1px #121420); }
+
+/* Darken the full board behind promotion choices, including ivory squares. */
+.promotion-overlay { background-color:#10111cce; }
+.promotion-overlay :is(.promotion-choice,.promotion-cancel):focus-visible {
+  outline:3px solid white;
+  outline-offset:2px;
+  border-color:#141621;
+  transform:none;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .square.legal-target::after { animation:none; }
+  :is(.promotion-choice,.nav-link,.btn,.subtab,.move-chip):is(:active,:hover) { transform:none; }
+}
+[data-motion=reduce] :is(.promotion-choice,.nav-link,.btn,.subtab,.move-chip):is(:active,:hover) { transform:none; }
+
+@media (max-width:980px), (forced-colors:active) {
+  .nav-link.active .nav-label { text-decoration:underline; text-underline-offset:.2em; }
+}
+
+@media (forced-colors:active) {
+  /* Preserve the board as a graphic. System button backgrounds would erase
+     the checkerboard and hide black or white SVG pieces. */
+  .board-grid, .board-arrow, .promotion-choices { forced-color-adjust:none; }
+  .board-grid { --board-light:#fff; --board-dark:#858585; --marker:#000; }
+  .board-grid .piece.disc { color:black; }
+  .promotion-choice { border-color:black; }
+  .promotion-overlay :is(.promotion-choice,.promotion-cancel):focus-visible { outline-color:Highlight; }
+}

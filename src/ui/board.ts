@@ -1,10 +1,42 @@
 import { Chess, coord, idx, type Color } from "../core/chess/Chess.js";
+import type { LessonLanguage } from "../core/learning/languages.js";
 
 let lastAnimatedPosition = "";
 
 export type BlindTier = "standard" | "ghost" | "discs" | "blindfold";
+const boardCopy = {
+  en: {
+    move: "Use arrow keys to explore the board.", select: "Enter or Space selects a square.",
+    cancel: "Esc cancels.", tab: "After selecting a piece, Tab visits legal destinations.",
+    target: "Legal destination", capture: "Legal capture", occupied: "occupied",
+  },
+  fr: {
+    move: "Parcourez l’échiquier avec les flèches.", select: "Entrée ou Espace sélectionne une case.",
+    cancel: "Échap annule.", tab: "Après avoir choisi une pièce, utilisez Tab pour parcourir les cases possibles.",
+    target: "Case accessible", capture: "Prise possible", occupied: "occupée",
+  },
+  nl: {
+    move: "Verken het bord met de pijltjestoetsen.", select: "Kies een veld met Enter of de spatiebalk.",
+    cancel: "Annuleer met Esc.", tab: "Kies een stuk en ga met Tab langs de mogelijke zetten.",
+    target: "Mogelijke zet", capture: "Slagzet mogelijk", occupied: "bezet",
+  },
+  zh: {
+    move: "用方向键浏览棋盘。", select: "用回车键或空格键选择棋格。",
+    cancel: "按 Esc 取消。", tab: "选中棋子后，按 Tab 浏览可走的格子。",
+    target: "可走到此格", capture: "可在此吃子", occupied: "有棋子",
+  },
+};
+
+export function boardKeys(language: LessonLanguage, blind: BlindTier = "standard") {
+  const copy = boardCopy[language];
+  const lines = [copy.move, copy.select, copy.cancel];
+  if (blind === "standard" || blind === "ghost") lines.push(copy.tab);
+  return lines.join(language === "zh" ? "" : " ");
+}
+
 export type BoardOptions = {
   orientation?: Color;
+  entrySquare?: string;
   interactive?: boolean;
   blind?: BlindTier;
   coords?: boolean;
@@ -26,26 +58,38 @@ export class BoardView {
 
   clearSelection() {
     this.selected = null;
+    this.fromDrag = null;
     this.pendingPromotion = null;
   }
 
   render(game: Chess, options: BoardOptions = {}) {
-    const focusedSquare = (this.root.ownerDocument.activeElement as HTMLElement | null)?.dataset?.square || null;
+    const active = this.root.ownerDocument.activeElement as HTMLElement | null;
+    const focusedSquare = this.root.contains(active) ? active?.dataset.square : undefined;
     this.root.replaceChildren();
     const orientation = options.orientation || "w";
     const grid = document.createElement("div");
     grid.className = "board-grid";
     grid.setAttribute("role", "group");
     grid.setAttribute("aria-label", "Chessboard");
-    const legal = options.interactive !== false ? game.moves() : [];
-    const targets = this.selected
-      ? legal.filter((move) => move.uci.startsWith(this.selected!)).map((move) => move.uci.slice(2, 4))
+    const lang = document.documentElement.lang.split("-")[0];
+    const language = lang === "fr" || lang === "nl" || lang === "zh" ? lang : "en";
+    const copy = boardCopy[language];
+    const blind = options.blind === "blindfold";
+    const discs = options.blind === "discs";
+    const showMoves = !blind && !discs;
+    const playable = options.interactive && options.onMove && !options.onSquare;
+    grid.setAttribute("aria-description", playable ? boardKeys(language, options.blind)
+      : options.onSquare ? `${copy.move} ${copy.select}` : copy.move);
+    const legal = playable ? game.moves() : [];
+    const targets = this.selected && showMoves
+      ? legal.filter(move => move.uci.startsWith(this.selected!))
       : [];
     const squares: string[] = [];
     for (let row = 0; row < 8; row++)
       for (let column = 0; column < 8; column++)
         squares.push(coord((orientation === "w" ? 7 - row : row) * 8 + (orientation === "w" ? column : 7 - column)));
 
+    const buttons: HTMLButtonElement[] = [];
     for (const square of squares) {
       const index = idx(square);
       const piece = game.board[index];
@@ -57,32 +101,30 @@ export class BoardView {
       if (options.path?.includes(square)) button.classList.add("path-square");
       if (options.highlights?.includes(square)) button.classList.add("hint-highlight");
       if (this.selected === square) button.classList.add("selected");
-      if (targets.includes(square)) button.classList.add("legal-target");
-      if (targets.includes(square) && piece) button.classList.add("capture-target");
-      if (options.lastMove && (options.lastMove.slice(0, 2) === square || options.lastMove.slice(2, 4) === square))
+      const target = targets.find(move => move.uci.slice(2, 4) === square);
+      if (target) {
+        // En passant is a capture even though the destination is empty.
+        const capture = target.san.includes("x");
+        button.classList.add("legal-target");
+        if (capture) button.classList.add("capture-target");
+        button.setAttribute("aria-description", capture ? copy.capture : copy.target);
+      }
+      if (!blind && options.lastMove && (options.lastMove.slice(0, 2) === square || options.lastMove.slice(2, 4) === square))
         button.classList.add("recent");
       button.dataset.square = square;
       button.title = square;
-      button.setAttribute("aria-pressed", String(this.selected === square));
-      // Keyboard flow: while a square is selected, Tab must reach its legal
-      // targets in one or two stops, not after a ~70-stop lap of the board.
-      // Positive tabindex groups the selected square and its targets at the
-      // front of the page tab order (selected first, targets in board order);
-      // every other square stays reachable by continuing to tab.
-      if (this.selected && options.interactive !== false && options.onMove && !options.onSquare) {
-        if (this.selected === square) button.tabIndex = 1;
-        else if (targets.includes(square)) button.tabIndex = 2;
-      }
+      if (playable) button.setAttribute("aria-pressed", String(this.selected === square));
+      button.tabIndex = -1;
       const pieceName = piece
-        ? (piece.color === "w" ? "White " : "Black ") +
+        ? discs ? copy.occupied : (piece.color === "w" ? "White " : "Black ") +
           { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" }[piece.type]
         : "empty";
-      button.setAttribute("aria-label", `${square}, ${pieceName}`);
+      button.setAttribute("aria-label", blind ? square : `${square}, ${pieceName}`);
 
       if (piece && options.blind !== "blindfold") {
-        if (options.blind === "discs") {
+        if (discs) {
           const disc = document.createElement("span");
-          disc.className = `piece disc ${piece.color === "w" ? "white-piece" : "black-piece"}`;
+          disc.className = "piece disc";
           disc.textContent = "●";
           button.append(disc);
         } else {
@@ -111,14 +153,16 @@ export class BoardView {
         }
       }
 
+      // Blindfold hides occupancy. Neutral discs show occupancy but hide sides.
+      const selectable = blind || (discs ? Boolean(piece) : piece?.color === game.turn);
       button.onclick = () => {
         if (options.onSquare) {
           options.onSquare(square);
           return;
         }
         if (!options.interactive || !options.onMove) return;
-        if (this.selected) {
-          const from = this.selected;
+        const from = this.selected;
+        if (from) {
           this.selected = null;
           if (from !== square) {
             const matches = legal.filter(
@@ -135,10 +179,12 @@ export class BoardView {
             }
           }
         }
-        if (piece?.color === game.turn) this.selected = square;
+        // Blindfold accepts any starting square, including empty squares, so
+        // probing the board cannot identify pieces by their selectability.
+        if (selectable && (showMoves ? from !== square : !from)) this.selected = square;
         this.render(game, options);
       };
-      if (piece && options.interactive && piece.color === game.turn) {
+      if (playable && selectable) {
         button.draggable = true;
         button.ondragstart = (event) => {
           this.fromDrag = square;
@@ -159,16 +205,16 @@ export class BoardView {
         }
         if (moves.length) options.onMove(moves[0].uci);
       };
+      buttons.push(button);
       grid.append(button);
     }
     this.root.append(grid);
-    if (focusedSquare)
-      grid.querySelector<HTMLElement>(`[data-square="${focusedSquare}"]`)?.focus();
-    this.animateMove(grid, game.fen(), options.lastMove);
+    this.wireKeys(grid, buttons, focusedSquare, game, options);
+    this.animateMove(grid, game.fen(), blind ? undefined : options.lastMove);
     if (this.pendingPromotion && options.interactive && options.onMove)
       this.renderPromotionChooser(game, options);
 
-    if (options.arrow && /^[a-h][1-8][a-h][1-8]/.test(options.arrow.uci)) {
+    if (!blind && options.arrow && /^[a-h][1-8][a-h][1-8]/.test(options.arrow.uci)) {
       const from = idx(options.arrow.uci.slice(0, 2));
       const to = idx(options.arrow.uci.slice(2, 4));
       const xy = (index: number) =>
@@ -210,6 +256,61 @@ export class BoardView {
     }
   }
 
+  /** One Tab stop for the board. DOM order already accounts for orientation. */
+  private wireKeys(grid: HTMLElement, buttons: HTMLButtonElement[], focused: string | undefined,
+    game: Chess, options: BoardOptions) {
+    grid.inert = !!this.pendingPromotion;
+    const start = focused ?? this.selected ?? options.entrySquare;
+    let cursor = buttons.find(b => b.dataset.square === start) ?? buttons[0];
+    cursor.tabIndex = 0;
+    grid.addEventListener("focusin", event => {
+      cursor.tabIndex = -1;
+      cursor = event.target as HTMLButtonElement;
+      cursor.tabIndex = 0;
+    });
+    if (focused && !grid.inert) cursor.focus({ preventScroll: true });
+
+    const origin = buttons.find(b => b.dataset.square === this.selected);
+    const stops = origin ? [origin, ...buttons.filter(b => b.classList.contains("legal-target"))] : [];
+    grid.onkeydown = event => {
+      if (event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (event.key === "Tab") {
+        // Stop at each legal destination once. At the ends native Tab leaves
+        // the board, with no positive tabindex values to reorder the page.
+        const i = stops.indexOf(cursor);
+        const next = i >= 0 && stops[i + (event.shiftKey ? -1 : 1)];
+        if (next) {
+          event.preventDefault();
+          next.focus();
+        }
+        return;
+      }
+      if (event.altKey) return;
+      if (event.key === "Escape" && origin) {
+        event.preventDefault();
+        this.clearSelection();
+        this.render(game, options);
+        this.focusSquare(origin.dataset.square!);
+        return;
+      }
+      const i = buttons.indexOf(cursor);
+      let next: number;
+      switch (event.key) {
+        case "ArrowUp": next = i - 8; break;
+        case "ArrowDown": next = i + 8; break;
+        case "ArrowLeft": next = i % 8 === 0 ? i : i - 1; break;
+        case "ArrowRight": next = i % 8 === 7 ? i : i + 1; break;
+        default: return; // Native buttons handle Enter and Space.
+      }
+      event.preventDefault();
+      buttons[next]?.focus();
+    };
+  }
+
+  private focusSquare(square: string) {
+    this.root.querySelector<HTMLElement>(`[data-square="${square}"]`)?.focus();
+  }
+
   /** Underpromotion is real chess: always ask, never silently default to a queen. */
   private renderPromotionChooser(game: Chess, options: BoardOptions) {
     const pending = this.pendingPromotion!;
@@ -227,7 +328,10 @@ export class BoardView {
     const finish = (uci: string | null) => {
       this.pendingPromotion = null;
       if (uci) options.onMove!(uci);
-      else this.render(game, options);
+      else {
+        this.render(game, options);
+        this.focusSquare(pending.from);
+      }
     };
     for (const piece of ["q", "r", "b", "n"]) {
       const move = pending.moves.find((candidate) => candidate.uci.endsWith(piece));
