@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Stillpoint · Red Light</title>
+  <defs>
+    <radialGradient id="sky" cx=".56" cy=".42" r=".61">
+      <stop stop-color="#ff7763"/><stop offset=".5" stop-color="#b41d2e"/>
+      <stop offset=".74" stop-color="#410d1b"/><stop offset="1" stop-color="#140a10"/>
+    </radialGradient>
+    <linearGradient id="light" x2=".32" y2="1">
+      <stop stop-color="#fff9da"/><stop offset=".52" stop-color="#ffce94"/><stop offset="1" stop-color="#ff8068"/>
+    </linearGradient>
+  </defs>
+  <rect fill="url(#sky)" width="512" height="512"/>
+  <circle cx="256" cy="234" r="176" fill="#1b0a14" stroke="url(#light)" stroke-width="10"/>
+  <path fill="url(#light)" d="M169 358c-4-49 36-71 59-96 14-15 19-29 17-49l-54 33-16 23-38-16-10-27 66-77 1-43 32 28c83-13 155 46 141 224z"/>
+  <path fill="#230b15" d="M257 151c66 22 96 86 84 184h-39c34-74 17-147-45-184zM181 201l18-23 14 5-8 13z"/>
+  <path stroke="url(#light)" stroke-width="25" d="M145 389h231" stroke-linecap="round"/>
+  <path fill="#fffada" d="m374 51 10 33 32 12-32 11-10 34-11-34-32-11 32-12z"/>
+</svg>
