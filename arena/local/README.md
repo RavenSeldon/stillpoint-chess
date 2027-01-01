@@ -1,6 +1,6 @@
 # Stillpoint · Pixy Grove
 
-An offline edition of The Thousand, Blitz and Opening Dojo in one browser window. The [Sīdus guide](SIDUS.md) is also available in the game. No sign-in, remote players, chat or server access is required. Every vote and opponent in this edition is simulated.
+An offline edition of The Thousand, Blitz and Opening Dojo in one browser window. The [Sīdus guide](SIDUS.md) is also available in the game. The two HTML files run without sign-in or a server. Every vote and opponent in this edition is simulated.
 
 ## Build
 

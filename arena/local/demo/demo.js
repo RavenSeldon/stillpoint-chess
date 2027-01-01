@@ -64,10 +64,10 @@ const config={ size:fieldSize, gapMs:15000, reviewMs:5000, graceMs:20000, breath
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const system={role:"system"}, host={role:"host"}, player=seat=>({role:"player",seat});
 const stage=new Stage($("stage"),{demo:true}), handlers={view:[],state:[],refused:[]};
-let state, crowd=new Crowd(), thinking=new Map(), avatar=0, page="lobby", offset=0, frozenAt=null, started=false, resetting=false;
+let state, crowd=new Crowd(), thinking=new Map(), avatar=0, page="lobby", offset=0, frozenAt=null, resetting=false;
 const now=()=>(frozenAt??Date.now())+offset;
 function save(){
-  if(resetting)return; // pagehide and visibilitychange also save during a reload
+  if(resetting || !state.seats.you)return; // pagehide and visibilitychange also save during a reload
   try{storage().setItem(SAVE,JSON.stringify({state,avatar,saved:now()}));
 }catch{/* session only */}
 }
@@ -200,15 +200,9 @@ function push(){
   document.body.classList.toggle("inplay",atBoard);
   document.body.classList.toggle("shielded",atBoard && prefs().shield);
   $('pause-solo').hidden = !atBoard;
-  if(page!=="seat"&&document.body.classList.contains("shielded"))document.body.classList.remove("shielded");
 
   const pending=v.next?.kind==="checkin"&&!v.board.present;
   $("return-seat").hidden=!pending||page==="seat";
-  if(started && pending && push.cued!==v.board.id){
-    push.cued=v.board.id;
-
-  }
-  started=true;
 }
 function tab(which){
   if(which==="seat"&&!state.seats.you)return enter();
@@ -234,8 +228,9 @@ function fan(){
   const v=publicView(state,crowd), s=v.stage;
   const sample=samples.indexOf(state.show.key);
   $("fan").classList.toggle("rehearsing",!!s.duel);
+  document.querySelector("#fan h1").textContent=s.duel?"You break the tie.":"Choose a study.";
   document.querySelector("#fan h1 + p").textContent=s.duel?
-    "Twelve simulated viewers. Six on each side. You break the tie.":
+    "Twelve simulated viewers picked a move. Six on each side.":
     "Host a vote, try a move or explore the study collection.";
   if (!s.duel && producer.parentElement!==$("fan"))$("stage").before(producer);
   if (s.duel) {
@@ -406,6 +401,8 @@ const cue=location.hash==="#thread"?2:Number(new URLSearchParams(location.hash.s
 const replayCue=Number.isInteger(cue)&&cue>=1&&cue<=16;
 if(replayCue)chapter=cue-1;
 // A restored event waits in the lobby. It never runs while you read the guide.
-tab(replayCue?"replay":"lobby");
+const arrival=location.hash.slice(1);
+tab(replayCue?"replay": ["dojo","blitz","fan"].includes(arrival)?arrival:"lobby");
+if(arrival==="guide")help();
 hold("hidden",document.hidden);
 setInterval(step,110);

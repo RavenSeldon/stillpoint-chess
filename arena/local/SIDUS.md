@@ -8,7 +8,7 @@ The little winged light at the top opens **Sīdus guide**. On a small screen it 
 
 1. Choose **Dojo**, then **Italian Game** above the board.
 2. Choose **Next move** five times. The white bishop has just landed on c4.
-3. Look along the diagonal through d5 and e6. On f7 there’s a pawn guarded only by the king. Now you know why the bishop went there.
+3. Choose **Trace c4 → f7**. Follow the arrow through d5 and e6. On f7 there’s a pawn guarded only by the king. Now you know why the bishop went there.
 4. Want to try it? Choose **Recall**. Tap e2, then e4. Black replies. **Hint** shows a piece and **Show move** shows where it goes.
 
 No clock. You can stop here. **Moves & review** shows when to try the line again.

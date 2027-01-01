@@ -5,7 +5,7 @@ export function guide(page,joined,done) {
   const topics = [
     ["dojo","Learn an opening","Dojo","Why does the bishop go to c4?",[
       "Pick Italian Game in Dojo. Choose Next move five times. Stop at Bc4, the white bishop’s move.",
-      "Trace the diagonal from c4 through d5 and e6 to f7. Only the black king guards that pawn.",
+      "Choose Trace c4 → f7. Follow the arrow through d5 and e6 to the pawn on f7. Only the black king guards it.",
       "Choose Recall and play White. Tap e2, then e4. The other side replies for you. Hint shows a piece, then Show move gives its destination."
     ],"Open Dojo"],
     ["blitz","Play one quick game","Blitz","How fast is 3 + 2?",[

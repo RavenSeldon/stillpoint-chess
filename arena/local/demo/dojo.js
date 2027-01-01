@@ -51,7 +51,7 @@ const lines = [
       "Your c-pawn offers a trade. If Black takes, you can play e4.",
       "Black declines. A pawn on e6 reinforces d5 but hems in the bishop on c8.",
       "Your knight adds a second attack on d5.",
-      "Black’s knight adds a second defence of that square.",
+      "The knight on f6 joins the queen and the e6 pawn in defending d5.",
       "Your bishop looks through the knight to the queen. Moving the knight could be expensive.",
       "Black places a bishop between the knight and the queen and clears f8 for castling."
     ]
@@ -70,7 +70,7 @@ const lines = [
       "White’s knight lands deep in the centre, where it can jump to b5.",
       "You bring out a knight with an attack on e4.",
       "White’s second knight guards e4.",
-      "A small step keeps White’s knights away from b5 and prepares your own queenside expansion."
+      "The pawn on a6 now covers b5. White’s knights would risk being taken there."
     ]
   },
   {
@@ -106,6 +106,43 @@ const lines = [
     ]
   }
 ];
+
+// A single line of sight in each opening. Only shown after the relevant move,
+// never in a recall exercise. The board underneath keeps every click.
+const sightlines = {
+  italian: [5,"c4","f7","The bishop looks through d5 and e6 to f7."],
+  ruy: [7,"a4","c6","The bishop still attacks the knight through b5."],
+  queens: [3,"c4","d5","The c-pawn challenges the pawn on d5."],
+  sicilian: [10,"a6","b5","The pawn controls b5 even while that square is empty."],
+  caro: [8,"f5","e4","The bishop comes out with an attack on the knight."],
+  french: [10,"b6","b2","The queen reaches the pawn on b2 along the open squares of the b-file."]
+};
+function traceLine(board,from,to) {
+  const ns="http://www.w3.org/2000/svg";
+  const svg=(tag,attrs)=>{
+    const node=document.createElementNS(ns,tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    return node;
+  };
+  const point=sq=>{
+    const x=(sq.charCodeAt(0)-97)*100+50, y=850-Number(sq[1])*100;
+    return board.side==="w" ? [x,y] : [800-x,800-y];
+  };
+  const [x,y]=point(from), [a,b]=point(to);
+  const angle=Math.atan2(b-y,a-x)*180/Math.PI, length=Math.hypot(a-x,b-y);
+  const layer=svg("svg",{viewBox:"0 0 800 800",class:"dj-ray","aria-hidden":"true"});
+  const group=svg("g",{transform:`translate(${x} ${y}) rotate(${angle})`});
+  for(const [stroke,width] of [["#501939",13],["#ffce92",6]]){
+    group.append(svg("path",{d:`M34 0 H${length-39} m-14 -12 l14 12 -14 12`,fill:"none",stroke,
+      "stroke-width":width,"stroke-linecap":"round","stroke-linejoin":"round"}));
+  }
+  for (const [cx,cy] of [[x,y],[a,b]]) {
+    layer.append(svg("circle",{cx,cy,r:44,fill:"none",stroke:"#501939","stroke-width":7}),
+      svg("circle",{cx,cy,r:44,fill:"none",stroke:"#ffce92","stroke-width":3}));
+  }
+  layer.append(group);
+  return layer;
+}
 
 const colour = side => side === "w" ? "White" : "Black";
 const reviewKey = "stillpoint.grove.dojo.v1";
@@ -157,7 +194,16 @@ export function mountDojo(root) {
   const drill = action("Recall",()=>{if(!recall) reset(true);},"#dojo-recall");
   const progress = h(".dj-progress",{"aria-hidden":"true"}), counter = h("small");
   const title = h("h2"), note = h("p"), extra = h("p.dj-extra");
-  const status = h(".dj-note",{role:"status","aria-atomic":"true"},title,note,extra);
+  const trace = action("",()=>{
+    const [,from,to,caption]=sightlines[line.id];
+    const showing=!field.querySelector(".dj-ray");
+    if(showing)field.append(traceLine(board,from,to));
+    else field.querySelector(".dj-ray").remove();
+    trace.setAttribute("aria-pressed",String(showing));
+    trace.textContent=showing?"Hide arrow":"Trace "+from+" → "+to;
+    extra.textContent=showing ? caption : "";
+  },"#dojo-trace");
+  const status = h(".dj-note",{role:"status","aria-atomic":"true"},title,note,extra,trace);
   const undo = action("Back",back,"#dojo-back");
   const next = action("Next move",advance,".primary#dojo-next");
   const hint = action("Hint",giveHint,"#dojo-hint");
@@ -201,6 +247,11 @@ export function mountDojo(root) {
   }
   function draw() {
     board.cancel(); typed.value = ""; hintLevel = 0;
+    field.querySelector(".dj-ray")?.remove();
+    const [at,from,to]=sightlines[line.id];
+    trace.hidden=recall || i!==at;
+    trace.setAttribute("aria-pressed","false");
+    trace.textContent="Trace "+from+" → "+to;
     const last = seq[i-1], target = seq[i], done = !target;
     if (!i || (i===1 && recall && line.side==="b")) board.cursor = line.side==="w"?"e2":"e7";
     board.set({fen:last?.fen,side:line.side,seat:done?null:target.side,last:last?.uci});
@@ -217,7 +268,7 @@ export function mountDojo(root) {
     if (!recall) {
       title.textContent=last? last.name+"  ·  "+last.from+" → "+last.to : "The idea";
       note.textContent=last ? line.notes[i-1] : line.idea;
-      extra.textContent=done ? "That’s the line. Ready to play your side?" :
+      extra.textContent=!trace.hidden ? "" : done ? "That’s the line. Ready to play your side?" :
         colour(target.side)+" plays "+spoken(target.san)+" next.";
     } else if (done) {
       title.textContent="Line complete";

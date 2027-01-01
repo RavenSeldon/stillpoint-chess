@@ -159,3 +159,12 @@
   :root:is([data-large=true],[data-type=mono]) #dojo .dj-top {flex-wrap:wrap}
   :root:is([data-large=true],[data-type=mono]) #dojo #dojo-line {width:100%;max-width:100%}
 }
+
+#dojo .dj-ray{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#dojo #dojo-trace{margin-top:10px;background:var(--panel);color:var(--gold);border-radius:32px;padding-inline:20px}
+#dojo #dojo-trace[aria-pressed=true]{background:var(--deep);border-color:var(--gold)}
+#dojo .dj-extra:empty{display:none}
+@media(max-width:780px){
+  #dojo .dj-note:has(#dojo-trace:not([hidden])){display:flex;flex-direction:column}
+  #dojo #dojo-trace{order:-1;margin:0 0 12px}
+}

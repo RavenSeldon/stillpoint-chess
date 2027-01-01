@@ -1,3 +1,4 @@
+import { Chess } from "chess.js";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -34,9 +35,22 @@ for (const engine of engines) {
   await loc(".guide-options button").first().click();await snap("guide-step");
   await click(".guide-body .primary");await loc("#dojo-line").waitFor();
   assert.equal(await loc("#dojo-line option").count(),6);
-  for(let n=0;n<5;n++)await click("#dojo-next");
+  for(const [id,from,to] of [
+    ["ruy","a4","c6"],["queens","c4","d5"],["sicilian","a6","b5"],
+    ["caro","f5","e4"],["french","b6","b2"],["italian","c4","f7"]
+  ]){
+    await loc("#dojo-line").selectOption(id);
+    let i=0;
+    while(!await loc("#dojo-trace").isVisible() && i++<10)await click("#dojo-next");
+    const game=new Chess();
+    game.loadPgn(await loc(".dj-score").textContent());
+    assert(game.attackers(to,game.get(from).color).includes(from), id);
+    await click("#dojo-trace");
+    assert.equal(await loc(".dj-ray circle").count(),4);
+    if(id==="italian"||id==="french")await snap("trace-"+id);
+  }
   assert.match(await loc(".dj-note").innerText(),/f7/);
-  await click("#dojo-recall");await click("#dojo-hint");
+  await click("#dojo-recall");assert.equal(await loc(".dj-ray").count(),0);await click("#dojo-hint");
   await loc("#dojo-typed").fill("e2e4");await loc("#dojo-typed").press("Enter");
   assert.match(await loc(".dj-score").textContent(),/e4.*e5/);
   await click("#tab-blitz");
