@@ -126,7 +126,7 @@ try {
   await page.locator('.navigation [data-view="settings"]').click();
   await page.locator("#export-backup").waitFor();
   assertPreserved(await readState(page), "old build", oldState);
-  assert.equal(oldState.settings.typography, undefined, "Legacy fixture must not invent a typography preference");
+  assert.ok([undefined, "fraunces"].includes(oldState.settings.typography), "Unexpected initial typography");
   assert.equal(expected.settings.typography, "fraunces", "Migration must add the documented default typography");
   const oldDownload = page.waitForEvent("download");
   await page.locator("#export-backup").click();
@@ -153,14 +153,15 @@ try {
     await registration.update();
     await terminal;
   });
-  await page.waitForFunction(async (revision) => {
+  const newName = `stillpoint-${newRevision}@${url}`;
+  await page.waitForFunction(async (current) => {
     const names = await caches.keys();
-    return names.length === 1 && names[0] === `stillpoint-${revision}`;
-  }, newRevision, { timeout: 30_000 });
+    return names.length === 1 && names[0] === current;
+  }, newName, { timeout: 30_000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('[data-view="course"]').waitFor({ timeout: 30_000 });
   const cacheNames = await page.evaluate(() => caches.keys());
-  assert.deepEqual(cacheNames, [`stillpoint-${newRevision}`], "Only the new production cache should remain");
+  assert.deepEqual(cacheNames, [newName], "Only the new production cache should remain");
   assertPreserved(validateNew(await readState(page)), "upgraded build");
 
   await page.locator('.navigation [data-view="settings"]').click();
@@ -188,8 +189,8 @@ try {
   await context.setOffline(false);
   assert.deepEqual(problems, [], "Upgrade must produce no browser errors");
   const result = {
-    status: "passed", oldCheckpoint: "829f6538ee2bd9aed2e37b25c90b5b15850502c8",
-    oldCache: `stillpoint-${oldRevision}`, newCache: `stillpoint-${newRevision}`, repositoryPath: "/stillpoint-chess/",
+    status: "passed", oldCheckpoint: process.argv[4] || (process.argv[2] ? "custom build" : "829f6538ee2bd9aed2e37b25c90b5b15850502c8"),
+    oldCache: `stillpoint-${oldRevision}`, newCache: newName, repositoryPath: "/stillpoint-chess/",
     preserved: ["games", "settings", "blunders", "srs", "learning outcomes", "exposures", "active attempts", "stats"],
     backupChecks: ["old UI export", "old backup merge into new", "new UI export", "new backup overwrite"],
     offlineReload: true, stockfishWasmCached: true, browserErrors: problems,

@@ -55,7 +55,17 @@ with TemporaryDirectory() as temp:
         assert not any(path.startswith("./arena/") for path in items)
         for path in items:
             fetch(path)
-        assert len(items) > 10
+        scenes = {"./art/" + name + ".webp" for name in ("eclipse", "rook", "grove", "queen")}
+        scenes.update(
+            f"./art/{theme}/{room}.webp"
+            for theme in ("indigo", "paper", "forest", "ember", "cosmos")
+            for room in ("hero", "pixy", "openings", "masters")
+        )
+        missing = (scenes | {"./board-access.css", "./index.html"}) - set(items)
+        assert not missing, f"Missing offline trainer assets: {sorted(missing)}"
+        for scene in scenes:
+            header = (target / scene).read_bytes()[:12]
+            assert header[:4] == b"RIFF" and header[8:] == b"WEBP", scene
         assert any(path.endswith("stockfish-19-lite-single.wasm") for path in items)
         print(
             "STATIC HTTP SMOKE: PASS at /sample-repository/; "

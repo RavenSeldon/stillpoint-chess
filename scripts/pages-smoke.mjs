@@ -22,6 +22,15 @@ async function check(engine) {
     await page.route(/^https:\/\//, route => route.abort()); // Keep the optional music catalogue offline.
     const home = page.getByRole("heading", { name: "One useful move is enough." });
     const preferred = page.locator('link[rel="canonical"]');
+    // Seed a different app's cache before the trainer installs. A global
+    // caches.match() would now return the wrong shell, even when offline.
+    await page.goto(solo + "engine/STOCKFISH-LICENSE.txt");
+    await page.evaluate(async root => {
+      const other = await caches.open("stillpoint-0123456789ab");
+      await other.put("/another-app/index.html", new Response("Other app"));
+      await other.put(root, new Response("Stale directory"));
+      await other.put(new URL("board-access.css", root), new Response("Stale stylesheet"));
+    }, solo);
     await page.goto(solo);
     await expect(home).toBeVisible();
     await expect(preferred).toHaveAttribute("href", canonical);
@@ -29,11 +38,16 @@ async function check(engine) {
     await page.context().setOffline(true);
     await page.reload();
     await expect(home).toBeVisible();
+    await expect(page.locator("#themes")).toBeVisible();
+    expect(await page.evaluate(async () => (await (await fetch("board-access.css")).text()).includes(".board-grid"))).toBe(true);
+    expect(await page.evaluate(async () => (await caches.keys()).includes("stillpoint-0123456789ab"))).toBe(true);
+    await page.goto(solo + "?from=bookmark");
+    await expect(home).toBeVisible();
     await page.context().setOffline(false);
 
     // A visitor who opened the previous rehearsal may have cached its HTML.
     await page.evaluate(async url => {
-      const name = (await caches.keys()).find(key => key.startsWith("stillpoint-"));
+      const name = (await caches.keys()).find(key => key.endsWith("@" + new URL("./", location.href).href));
       if (!name) throw Error("First Light cache missing");
       const cache = await caches.open(name);
       if (await cache.match(url)) throw Error("Arena in the solo precache");
