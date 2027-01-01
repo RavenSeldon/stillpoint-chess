@@ -92,7 +92,9 @@ npx playwright install chromium webkit
 npm run test:e2e     # Chromium and WebKit: play, learning integrity, localization, accessibility, recovery, themes, mobile, and offline reload
 ```
 
-Or run the complete sequence:
+Run `npm run test:artbook` for the downloadable gallery. Set `CHECK_WEBKIT=1 npm run test:pages` to check bookmarked and offline entry on both engines, plus the retired tournament routes. For a third browser, run `npx playwright install firefox` followed by `CHECK_FIREFOX=1 npm run test:e2e -- --project=firefox`.
+
+The default verification sequence runs with the first two browsers installed.
 
 ```sh
 npm run verify

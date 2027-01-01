@@ -121,6 +121,9 @@ try {
   page.on("console", (message) => { if (message.type() === "error") problems.push(`console: ${message.text()}`); });
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => navigator.serviceWorker.ready);
+  const [oldCache] = await page.evaluate(() => caches.keys());
+  assert.ok(oldCache === `stillpoint-${oldRevision}` || oldCache === `stillpoint-${oldRevision}@${url}`,
+    "Unexpected cache name for the starting build");
   await writeState(page, oldState);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('.navigation [data-view="settings"]').click();
@@ -190,7 +193,7 @@ try {
   assert.deepEqual(problems, [], "Upgrade must produce no browser errors");
   const result = {
     status: "passed", oldCheckpoint: process.argv[4] || (process.argv[2] ? "custom build" : "829f6538ee2bd9aed2e37b25c90b5b15850502c8"),
-    oldCache: `stillpoint-${oldRevision}`, newCache: newName, repositoryPath: "/stillpoint-chess/",
+    oldCache, newCache: newName, repositoryPath: "/stillpoint-chess/",
     preserved: ["games", "settings", "blunders", "srs", "learning outcomes", "exposures", "active attempts", "stats"],
     backupChecks: ["old UI export", "old backup merge into new", "new UI export", "new backup overwrite"],
     offlineReload: true, stockfishWasmCached: true, browserErrors: problems,

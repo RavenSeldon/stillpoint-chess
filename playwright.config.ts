@@ -22,5 +22,8 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
     { name: "webkit", use: { browserName: "webkit" } },
+    ...(process.env.CHECK_FIREFOX === "1"
+      ? [{ name: "firefox", use: { browserName: "firefox" as const } }]
+      : []),
   ],
 });

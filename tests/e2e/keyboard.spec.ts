@@ -86,7 +86,8 @@ test("a complete keyboard-only move works: input form and board squares", async 
   await expect(page.locator(".move-chip")).toHaveCount(2);
 
   // Path two: tap-free square selection on the board itself.
-  await page.getByRole("button", { name: "New game", exact: true }).click();
+  await page.getByRole("button", { name: "New game", exact: true }).press("Enter");
+  await expect(page.locator('#board-mount [data-square="a8"]')).toBeFocused();
   await enterBoard(page, "e2");
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-square="e2"]')).toHaveAttribute("aria-pressed", "true");

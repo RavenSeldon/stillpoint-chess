@@ -1294,7 +1294,7 @@ export class App {
   private formatClock(s: number) {
     return `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
   }
-  private async startNewGame() {
+  private async startNewGame(focusBoard = false) {
     this.revision++;
     this.engine.cancel();
     this.thinking = false;
@@ -1317,6 +1317,8 @@ export class App {
     this.increment = tc?.inc || 0;
     if (tc) this.startClock();
     this.render();
+    // New game returns to play. Side and clock changes keep their own focus.
+    if (focusBoard) $("board-mount")?.querySelector<HTMLElement>('.square[tabindex="0"]')?.focus();
     this.savePracticeRecovery();
     if (this.player === "b") await this.engineMove();
   }
@@ -1832,7 +1834,7 @@ export class App {
         this.render();
         this.savePracticeRecovery();
       };
-    this.bind("new-game", () => this.startNewGame());
+    this.bind("new-game", () => this.startNewGame(true));
     this.bind("flip-board", () => {
       this.orientation = this.orientation === "w" ? "b" : "w";
       this.render();
