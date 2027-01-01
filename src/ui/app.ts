@@ -270,22 +270,22 @@ export class App {
       event.preventDefault();
       this.installPrompt = event as InstallPromptEvent;
       this.installStatus = "";
-      if (this.view === "settings") this.render();
+      this.refreshInstallPanel();
     });
     window.addEventListener("appinstalled", () => {
       this.installPrompt = null;
       this.installed = true;
       this.installStatus = "Installed. Stillpoint can now open from your app launcher.";
       this.announce(this.installStatus);
-      if (this.view === "settings") this.render();
+      this.refreshInstallPanel();
     });
     window.matchMedia("(display-mode: standalone)").addEventListener("change", (event) => {
       if (event.matches) this.installed = true;
-      if (this.view === "settings") this.render();
+      this.refreshInstallPanel();
     });
     const updateNetwork = () => {
       this.online = navigator.onLine;
-      if (this.view === "settings") this.render();
+      this.refreshInstallPanel();
     };
     window.addEventListener("online", updateNetwork);
     window.addEventListener("offline", updateNetwork);
@@ -293,11 +293,11 @@ export class App {
       navigator.serviceWorker.ready.then(() => {
         this.offlineReady = true;
         this.offlineFailed = false;
-        if (this.view === "settings") this.render();
+        this.refreshInstallPanel();
       }).catch(() => {
         this.offlineReady = false;
         this.offlineFailed = true;
-        if (this.view === "settings") this.render();
+        this.refreshInstallPanel();
       });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
@@ -3193,7 +3193,29 @@ export class App {
     );
     return `<div class="workspace-heading"><div><span class="overline">08 / DATA & PRIVACY</span><h1>Your Space</h1><p>Ownership includes the ability to leave with your records.</p></div></div><div class="settings-layout">${appearance}<div class="settings-data">${panel}</div><div class="panel settings-status"><span class="overline">IMPLEMENTATION STATUS</span><h2>Built to tell the truth</h2><p>This release uses mature chess rules and real local Stockfish analysis. Its learning path is explainable and evidence-bounded, not a claim of calibrated chess measurement.</p><div class="feature-status"><b>Included</b><p>Adaptive practice recommendations, timestamped learning history, six Stockfish tiers, live coaching, review turning points, opening SRS, four visual exercises, classical games, endgames, Blunder Bank, backup/restore, six colour themes, and a complete offline asset cache.</p><b>Still bounded</b><p>Opening coverage is a starter repertoire; calculation sequences train opening recall rather than certified tactics; endgames use objective-based practice without tablebase claims; reviews analyze your moves rather than every engine reply.</p></div></div></div>`;
   }
-  private wireSettings() {
+  // Worker readiness and connectivity can change during a click. Leave the
+  // navigation, settings inputs and any open theme dialog attached.
+  private refreshInstallPanel() {
+    if (this.view !== "settings") return;
+    const panel = this.root.querySelector(".install-panel");
+    if (!panel) return;
+    const template = document.createElement("template");
+    template.innerHTML = this.installHtml();
+    const next = template.content.firstElementChild!;
+    if (panel.querySelector("#install-app") && next.querySelector("#install-app")) {
+      // A network change need not replace a focused install button either.
+      for (const selector of [".status-message", ".install-checks"]) {
+        const update = next.querySelector(selector)!;
+        panel.querySelector(selector)!.replaceWith(update);
+        this.localizer.apply(update);
+      }
+      return;
+    }
+    panel.replaceWith(next);
+    this.wireInstallButton();
+    this.localizer.apply(next);
+  }
+  private wireInstallButton() {
     this.bind("install-app", async () => {
       const prompt = this.installPrompt;
       if (!prompt) return;
@@ -3205,15 +3227,18 @@ export class App {
           ? "Installation accepted. Waiting for the browser to confirm installation."
           : "Installation dismissed. Nothing has changed.";
         this.announce(this.installStatus);
-        this.render();
+        this.refreshInstallPanel();
       } catch (error) {
         this.installPrompt = null;
         this.installStatus = "The browser could not open installation. Use the menu instructions below instead.";
         this.announce(this.installStatus);
         console.warn("Installation prompt failed", error);
-        this.render();
+        this.refreshInstallPanel();
       }
     });
+  }
+  private wireSettings() {
+    this.wireInstallButton();
     this.bind("export-backup", () =>
       download(
         "stillpoint-backup-v1.json",

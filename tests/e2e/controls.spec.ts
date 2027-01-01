@@ -96,3 +96,17 @@ test.describe("phone controls", () => {
     }
   });
 });
+
+test("completing an offline status update cannot swallow a Play click in Settings", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("nav [data-view=settings]").click();
+  await page.locator("#language-select").selectOption("zh");
+  const play = page.locator("nav [data-view=play]");
+  // Deliver the same status refresh as a connection change between down and up.
+  await play.evaluate(button => button.addEventListener("pointerdown", () => {
+    window.dispatchEvent(new Event("online"));
+  }, { once: true }));
+  await play.click();
+  await expect(page.locator("main")).toHaveAttribute("data-room", "play", { timeout: 3000 });
+  await expect(page.getByRole("heading", { name: "走出第一步，就已经开始了" })).toBeVisible();
+});
