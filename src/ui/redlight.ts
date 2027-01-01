@@ -1,23 +1,25 @@
+import type { Theme } from "../core/storage/db.js";
+import { worldCopy, worldNames } from "./worlds.js";
 import type { LessonLanguage } from "../core/learning/languages.js";
 
 export const redCopy = {
   en: {
-    quiet: "Quiet view", show: "Show artwork", use: "Use Red Light", menu: "Menu",
+    quiet: "Quiet view", show: "Show artwork", menu: "Menu",
     pixy: "Pixy Studies", intro: "Six skies. Find mate in one move.", goal: "Six mates in one",
     dojo: "Learn a line", masters: "12 games · 1858–2020", gallery: "Explore", series: "Galactic Pixy Chess",
   },
   zh: {
-    quiet: "清静模式", show: "显示插画", use: "使用红光主题", menu: "菜单",
+    quiet: "清静模式", show: "显示插画", menu: "菜单",
     pixy: "Pixy 棋题", intro: "六片星空，一步将死。", goal: "六道一步杀",
     dojo: "练习开局", masters: "12 局 · 1858–2020", gallery: "探索", series: "星河 Pixy 国际象棋",
   },
   fr: {
-    quiet: "Vue sobre", show: "Afficher les illustrations", use: "Activer Red Light", menu: "Menu",
+    quiet: "Vue sobre", show: "Afficher les illustrations", menu: "Menu",
     pixy: "Études de Pixy", intro: "Six ciels. Faites mat en un coup.", goal: "Six mats en un coup",
     dojo: "Apprendre une ligne", masters: "12 parties · 1858–2020", gallery: "Explorer", series: "Échecs galactiques Pixy",
   },
   nl: {
-    quiet: "Rustige weergave", show: "Toon illustraties", use: "Red Light kiezen", menu: "Menu",
+    quiet: "Rustige weergave", show: "Toon illustraties", menu: "Menu",
     pixy: "Pixy-studies", intro: "Zes sterrenhemels. Zet mat in één zet.", goal: "Zes keer mat in één",
     dojo: "Leer een variant", masters: "12 partijen · 1858–2020", gallery: "Ontdek", series: "Galactisch Pixy-schaak",
   },
@@ -38,6 +40,7 @@ const paths: Record<string, string> = {
   arrow: "M3 12h17m-7-7 7 7-7 7",
   moon: "M19 16A10 10 0 0 1 8 3a9.5 9.5 0 1 0 11 13ZM17 2v7m-3.5-3.5h7",
   star: "M12 1Q12 12 1 12q11 0 11 11 0-11 11-11Q12 12 12 1Z",
+  palette: "M12 3a9 9 0 1 0 0 18c1.7 0 2.4-1.5 1.5-2.8-1.4-2-.2-3.7 1.9-3.7h1.9C23.8 14.5 21.3 3 12 3ZM6.8 12.5a.65.65 0 1 1 1.3 0 .65.65 0 0 1-1.3 0m2-4.2a.65.65 0 1 1 1.3 0 .65.65 0 0 1-1.3 0m4.7-.8a.65.65 0 1 1 1.3 0 .65.65 0 0 1-1.3 0m3.1 3.1a.65.65 0 1 1 1.3 0 .65.65 0 0 1-1.3 0",
   menu: "M3 6h18M3 12h18M3 18h18",
 };
 export function emblem(id: string) {
@@ -56,17 +59,20 @@ export function artSwitch(language: LessonLanguage, quiet: boolean) {
   const copy = redCopy[language];
   return `<button type="button" id="quiet-art" translate="no">${emblem(quiet ? "today" : "moon")}<span>${quiet ? copy.show : copy.quiet}</span></button>`;
 }
-export function redHeading(language: LessonLanguage, quiet: boolean, red: boolean, heading: string, play: string) {
+export function redHeading(language: LessonLanguage, quiet: boolean, theme: Theme, heading: string, play: string) {
   const copy = redCopy[language];
+  const world = worldCopy[language];
+  const [first, second] = worldNames[theme].split(" ");
   return `<header class="red-hero">
     <div class="red-identity">
       <div class="red-edition" translate="no"><i></i>First Light 2<i></i></div>
-      <div class="red-title" translate="no">Red <em>Light</em></div>
+      <div class="red-title" translate="no">${first} <em>${second}</em></div>
+      ${quiet ? "" : `<span role="img" translate="no" class="sr-only" aria-label="${world.art[theme]}"></span>`}
       <div class="red-series" translate="no">${emblem("pixy")}${copy.series}</div>
       <h1>${heading}</h1>
       <div class="red-actions"><button type="button" class="btn primary" data-portal="play">${play}${emblem("arrow")}</button>
-      ${red ? "" : `<button type="button" id="try-redlight" class="btn" translate="no">${emblem("star")}${copy.use}</button>`}</div>
-    </div>${artSwitch(language,quiet)}
+      <button type="button" id="themes" aria-haspopup="dialog" translate="no" class="btn">${emblem("palette")}${world.themes}</button></div>
+    </div>
   </header>`;
 }
 export function portals(language: LessonLanguage) {

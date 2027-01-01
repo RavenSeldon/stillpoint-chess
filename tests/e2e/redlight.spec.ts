@@ -9,9 +9,11 @@ test("Red Light respects an existing palette and remembers quiet art separately"
   await page.locator("#theme-select").selectOption("indigo");
   await expect(body).toHaveAttribute("data-theme", "indigo");
   await page.reload();
-  await expect(page.locator("#try-redlight")).toBeVisible();
+  await expect(page.locator(".red-title")).toHaveText("Neon Dao");
+  await page.locator("#themes").click();
+  await expect(page.locator('[data-world="indigo"]')).toHaveAttribute("aria-pressed", "true");
   await expect(body).toHaveAttribute("data-theme", "indigo");
-  await page.locator("#try-redlight").click();
+  await page.locator('[data-world="redlight"]').click();
   await expect(body).toHaveAttribute("data-theme", "redlight");
   await page.locator("#quiet-art").click();
   await expect(body).toHaveAttribute("data-art", "quiet");

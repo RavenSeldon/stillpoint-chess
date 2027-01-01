@@ -68,7 +68,7 @@ Other starter positions and exercise coaching are adapted or authored for this i
 
 ## Branding and network behavior
 
-The Stillpoint title, icons, and CSS were authored for this project. No third-party image CDN, remote font, advertising, analytics, or tracking script is included. Stockfish analysis runs locally; positions and games are not sent to an analysis API.
+The Stillpoint title, icons, and CSS were authored for this project. The [Red Light illustrations](docs/RED-LIGHT.md) and [five additional themes](docs/PIXY-WORLDS.md) were generated for Stillpoint with OpenAI ImageGen. No third-party image CDN, remote font, advertising, analytics, or tracking script is included. Stockfish analysis runs locally; positions and games are not sent to an analysis API.
 
 ## First Light typography
 

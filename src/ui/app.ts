@@ -53,6 +53,7 @@ import {
 } from "../data/content.js";
 import { classifyPattern, patternLabels } from "../core/learning/patterns.js";
 import { redCopy, emblem, quietArt, setQuietArt, artSwitch, redHeading, portals } from "./redlight.js";
+import { chooseWorld, worldCopy, worldNames } from "./worlds.js";
 import { mountPixy } from "./pixy.js";
 import { BoardView, type BlindTier } from "./board.js";
 import { SiteLocalizer, rememberLanguage, translateText } from "./localization.js";
@@ -695,7 +696,10 @@ export class App {
     this.root.innerHTML = `<div class="app-shell">
       <aside class="navigation">
         <div class="brand">
-          <div class="brand-symbol" lang="zh" aria-hidden="true">道</div>
+          ${this.view === "today"
+            ? '<div class="brand-symbol" lang="zh" aria-hidden="true">道</div>'
+            : `<button type="button" id="themes" class="brand-symbol" aria-haspopup="dialog" translate="no"
+                aria-label="${worldCopy[lang].themes}" title="${worldCopy[lang].themes}"><span lang="zh" aria-hidden="true">道</span></button>`}
           <div><div class="brand-title">Stillpoint<span aria-hidden="true">.</span></div><div class="brand-subtitle" translate="no">FIRST LIGHT 2</div></div>
           <ben-music compact></ben-music>
           <button id="all-rooms" aria-expanded="false" aria-controls="rooms" aria-label="${copy.menu}" type="button">${emblem("menu")}</button>
@@ -734,11 +738,25 @@ export class App {
       setQuietArt(this.quietArtwork);
       this.render();
     });
-    this.bind("try-redlight", () => {
-      this.state.settings.theme = "redlight";
-      this.saveSoon();
-      this.render();
-      $("quiet-art")?.focus({ preventScroll: true });
+    this.bind("themes", () => {
+      const { theme, largeText, reduceMotion } = this.state.settings;
+      const initialQuiet = this.quietArtwork;
+      chooseWorld(lang, { theme, largeText, reduceMotion, quiet: initialQuiet },
+        this.view === "play" ? this.boardBlind : "standard", display => {
+          this.state.settings.theme = display.theme;
+          this.state.settings.largeText = display.largeText;
+          this.state.settings.reduceMotion = display.reduceMotion;
+          if (this.quietArtwork !== display.quiet) {
+            this.quietArtwork = display.quiet;
+            setQuietArt(display.quiet);
+          }
+          this.applyTheme();
+          this.saveSoon();
+        }, () => {
+          // Only these two pages have artwork labels and preference controls.
+          if (this.view === "today" || this.view === "settings") this.render();
+          $("themes")?.focus({ preventScroll: true });
+        });
     });
     document.querySelectorAll<HTMLButtonElement>("[data-guidance-off]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -917,9 +935,9 @@ export class App {
       .map((id) => `<option value="${id}" ${id === duration ? "selected" : ""}>${esc(copy.durations[String(id)])}</option>`).join("");
     const progress = session && current ? practiceText(copy.progress, { current: session.currentIndex + 1, total: session.activities.length, duration: copy.durations[String(duration)] }) : "";
     const { language, theme } = this.state.settings;
-    return `${redHeading(language, this.quietArtwork, theme === "redlight", esc(copy.heading), esc(copy.free))}
+    return `${redHeading(language, this.quietArtwork, theme, esc(copy.heading), esc(copy.free))}
       <div class="today-strip"><span class="overline">${esc(copy.eyebrow)}</span><i></i>
-        <span class="current-mode"><span class="status-dot"></span>${esc(copy.privacy)}</span></div>
+        <span class="current-mode"><span class="status-dot"></span>${esc(copy.privacy)}</span>${artSwitch(language, this.quietArtwork)}</div>
       <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label><select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label><select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
       ${portals(language)}</div>
       <aside class="today-details" aria-labelledby="today-details-title">
@@ -1934,7 +1952,7 @@ export class App {
         const count = Number((node as HTMLElement).dataset.replay),
           fen = this.game.history[count - 1].after;
         const display = new Chess(fen);
-        this.boardRender(display, false, { blind: "standard" });
+        this.boardRender(display, false);
         this.announce(`Showing move ${count} from the game record`);
       }),
     );
@@ -3148,15 +3166,10 @@ export class App {
   private settingsHtml() {
     const s = this.state;
     const summary = `<div class="metrics wide"><div><b>${s.games.length}</b><small>Saved games</small></div><div><b>${s.blunders.length}</b><small>Blunders</small></div><div><b>${openingSrsEntries(s.srs).length}</b><small>Trained lines</small></div></div>`;
-    const themeOptions = ([
-      ["redlight", "Red Light"],
-      ["indigo", "Neon Dao"],
-      ["paper", "Lavender Paper"],
-      ["forest", "Forest Quiet"],
-      ["ember", "Ember Study"],
-      ["cosmos", "Cosmic Aletheia"],
-    ] as const).map(([id, label]) => `<option value="${id}" ${s.settings.theme === id ? "selected" : ""}>${label}</option>`).join("");
-    const appearance = `<section class="panel appearance-panel" aria-labelledby="appearance-title"><span class="overline">APPEARANCE</span><h2 id="appearance-title">Make room for focus</h2>${artSwitch(s.settings.language, this.quietArtwork)}<div class="palette-preview" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select">${themeOptions}</select></div><div class="field-row"><label for="typography-select">Reading type</label><select id="typography-select"><option value="fraunces" ${s.settings.typography === "fraunces" ? "selected" : ""}>Fraunces · Gentle</option><option value="mono" ${s.settings.typography === "mono" ? "selected" : ""}>Space Mono · Precise</option></select></div><p class="type-preview">Attention, one move at a time.</p><p class="helper">Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.</p></section>`;
+    const themeOptions = themeIds.map(id =>
+      `<option value="${id}" ${s.settings.theme === id ? "selected" : ""}>${worldNames[id]}</option>`
+    ).join("");
+    const appearance = `<section class="panel appearance-panel" aria-labelledby="appearance-title"><span class="overline">APPEARANCE</span><h2 id="appearance-title">Make room for focus</h2>${artSwitch(s.settings.language, this.quietArtwork)}<div class="world-preview" aria-hidden="true"></div><div class="palette-preview" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div class="field-row"><label for="theme-select">Colour theme</label><select id="theme-select" translate="no">${themeOptions}</select></div><div class="field-row"><label for="typography-select">Reading type</label><select id="typography-select"><option value="fraunces" ${s.settings.typography === "fraunces" ? "selected" : ""}>Fraunces · Gentle</option><option value="mono" ${s.settings.typography === "mono" ? "selected" : ""}>Space Mono · Precise</option></select></div><p class="type-preview">Attention, one move at a time.</p><p class="helper">Headings and lesson text follow your reading type. Chess notation stays monospace. Both fonts work offline.</p></section>`;
     const panel = this.panel(
       "Your data stays here",
       `${summary}<p>No game, position, or learning signal is sent to an analysis service. Current results are stored in this browser’s IndexedDB; a temporary practice snapshot is kept in local storage for 10 minutes. Clearing browser storage or uninstalling may remove them; export a backup first.</p>

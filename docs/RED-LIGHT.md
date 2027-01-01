@@ -35,7 +35,7 @@ The game selector includes twelve curated scores. Each game links to its [source
 
 ## Make it yours
 
-New players start in Red Light. If you already chose a palette, **Use Red Light** on Today lets you switch. All six palettes live in **Data & Privacy**. **Quiet view** hides the illustrations while keeping your colors. That preference stays in this browser.
+New players start in Red Light. Choose **Today → Themes** to explore [all six illustrated worlds](PIXY-WORLDS.md). You can also switch in **Data & Privacy**. **Quiet view** hides the illustrations while keeping your colors. That preference stays in this browser.
 
 **Play** still runs Stockfish 19 Lite locally. To take a completed practice game elsewhere, use **Copy PGN** or **Export PGN**. If you want to try Torch, paste that PGN into [Chess.com Analysis](https://www.chess.com/analysis) and [select Torch](https://www.chess.com/news/view/torch-engine-available-on-chesscom) where available. Pasting a game into another service shares it with that service. Stillpoint does not submit your games there.
 
