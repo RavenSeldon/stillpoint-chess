@@ -108,6 +108,7 @@ async function startMixed(page: Page, eligibleIds?: string[]): Promise<Curriculu
       });
       db.close();
     }, { supply, eligibleIds, eligibleFamilies });
+    await expectLessonFont(page);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator('[data-view="course"]').click();
   }
@@ -313,11 +314,21 @@ test("neutral assessment hides its target and Bxb7 receives only alternative obs
   expect(state.srs["lesson:assess-pin-new"]).toBeUndefined();
 });
 
+// A visible heading can still be using fallback type. Assert that the actual
+// font is usable before a reload cancels its request, including while offline.
+async function expectLessonFont(page: Page) {
+  expect(await page.evaluate(async () => {
+    const faces = await document.fonts.load("600 22px Fraunces");
+    return faces.length > 0 && faces.every(face => face.status === "loaded");
+  })).toBe(true);
+}
+
 test("hint, offline reload, save-and-exit, explicit resume and answered abandonment preserve evidence", async ({ page, context }) => {
   await openCourse(page);
   await startMixed(page, ["assess-defended-new"]);
   await page.locator("#course-hint").click();
   await expect(page.locator(".course-hint")).toBeVisible();
+  await expectLessonFont(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   // The first load installs the worker; a controlled online reload proves the
   // subsequent offline reload is served by the actual production cache.
@@ -326,12 +337,14 @@ test("hint, offline reload, save-and-exit, explicit resume and answered abandonm
   await page.locator('[data-view="course"]').click();
   await selectUnit(page, "mixed");
   await expect(page.locator(".course-hint")).toBeVisible();
+  await expectLessonFont(page);
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('[data-view="course"]').click();
   await selectUnit(page, "mixed");
   await expect(page.locator(".course-hint")).toBeVisible();
   await expect(page.locator(".square")).toHaveCount(64);
+  await expectLessonFont(page);
   await context.setOffline(false);
 
   await page.locator("#course-exit").click();

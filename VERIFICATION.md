@@ -1,3 +1,16 @@
+# First Light 2 · Six Worlds verification
+
+This release keeps the solo trainer at [Stillpoint](https://ravenseldon.github.io/stillpoint-chess). The standalone art book is a separate [release download](https://github.com/RavenSeldon/stillpoint-chess/releases/tag/first-light-2-six-worlds). Arena stays out of the Pages package.
+
+- A clean build passed 192 unit tests. Static and Pages checks covered all 24 paintings, offline navigation, Stockfish WASM, old caches and retired Arena routes. All 111 trainer files, including the service worker, were byte-identical with and without the Arena source tree.
+- Disposable Chromium profiles upgraded from `829f653`, `df4d660` and `2e38db9`. Checks covered saved games and learning data, old and new backups, offline reload and engine startup.
+- All 99 browser cases passed in each of Chromium, WebKit and Firefox across runs. The first run passed 296 of 297. Firefox reported an interrupted font request during a fast reload. The follow-up passed 174 of 175, with an interrupted image in a different Firefox case. The tests now check font loading, service worker control and image decoding before the relevant transitions. Both cases passed three times in each engine, 18 of 18, with console errors still treated as failures.
+- Keyboard tests exercise board focus after New game and promotion. The separate offline book reproduced byte for byte and passed Chromium and WebKit checks for all 24 images, keyboard navigation and narrow layouts.
+
+These checks use automated browsers, including emulated touch. Physical devices, real screen-reader speech and human comfort still need hands-on review.
+
+---
+
 # Verification record — December 4, 2026
 
 ## First Light finishing release

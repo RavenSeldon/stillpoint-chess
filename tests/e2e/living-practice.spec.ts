@@ -491,8 +491,26 @@ test("standalone skip demotes rather than bans the next suitable lesson", async 
   expect(state.practiceSkips.filter((item) => item.ref === "lesson:ad-demo")).toHaveLength(1);
 });
 
+// Confirm that the restored home screen finished loading its artwork before
+// leaving it. A button can be ready while Firefox is still decoding a WebP.
+async function expectTodayScenes(page: Page) {
+  const scenes = page.locator(".red-hero, .red-portal");
+  await expect(scenes).toHaveCount(4);
+  await scenes.evaluateAll(elements => Promise.all(elements.map(async el => {
+    const source = getComputedStyle(el, "::before").backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+    if (!source) throw new Error("Missing home scene");
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+  })));
+}
+
 test("reload at reflection and duplicate completion advance a session only once", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  // Run the save and restore under the same worker. First installation can
+  // otherwise take control just as the goal selector rebuilds the home page.
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await expectTodayScenes(page);
   await chooseToday(page, "tactics", "5");
   await page.locator("#today-start").click();
   await prepareResponse(page);
@@ -503,6 +521,7 @@ test("reload at reflection and duplicate completion advance a session only once"
   expect(attempt.lesson?.phase).toBe("reflection");
 
   await page.reload({ waitUntil: "domcontentloaded" });
+  await expectTodayScenes(page);
   await page.locator("#today-start").click();
   await expect(page.locator("#course-complete")).toBeVisible();
   expect(await readState(page)).toEqual(before);
@@ -511,6 +530,7 @@ test("reload at reflection and duplicate completion advance a session only once"
     button.click();
   });
   await expect(page.locator("main h1")).toHaveText(practiceCopy.en.heading);
+  await expectTodayScenes(page);
   const after = await readState(page);
   expect(after.practiceSession?.status).toBe("completed");
   expect(after.practiceSession?.currentIndex).toBe(1);
