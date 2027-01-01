@@ -1,6 +1,8 @@
 import { mountDojo } from "./dojo.js";
 import { mountBlitz } from "./blitz.js";
+/* local */
 import { guide } from "./sidus.js";
+/* end-local */
 import { fieldView } from "./field.js";
 import { exhibition, rivals, miniatures } from "./roster.js";
 /** Single-device rehearsal. All moves and bracket transitions still pass through dispatch. */
@@ -295,6 +297,7 @@ $("return-seat").onclick=()=>tab("seat");$("home").onclick=()=>tab("lobby");$("s
 for(const k of ["lobby","blitz","dojo","bracket","fan","seat"]){
   const b=$("tab-"+k);b.prepend(icon(k==="seat"?"crown":k==="blitz"?"bolt":k));b.onclick=()=>tab(k);
 }
+/* local */
 const help = () => {
   if(page==="blitz")blitz.pause();
   hold("guide",true);
@@ -307,6 +310,7 @@ const help = () => {
   });
 };
 for(const key of ["sidus","spark","help"])$(key).onclick=help;
+/* end-local */
 $("vote-cue").onclick=()=>tab("fan");
 for(const card of document.querySelectorAll(".door"))card.append(icon("arrow"));
 const pause=h("button#pause-solo",{hidden:true,onclick:()=>{
@@ -403,6 +407,8 @@ if(replayCue)chapter=cue-1;
 // A restored event waits in the lobby. It never runs while you read the guide.
 const arrival=location.hash.slice(1);
 tab(replayCue?"replay": ["dojo","blitz","fan"].includes(arrival)?arrival:"lobby");
+/* local */
 if(arrival==="guide")help();
+/* end-local */
 hold("hidden",document.hidden);
 setInterval(step,110);

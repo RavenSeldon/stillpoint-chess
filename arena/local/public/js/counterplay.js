@@ -39,18 +39,20 @@ const nextLabel = () => last() ? "See your run" : "Next position →";
 let n, study, colour, game, step, open, clean, blind, results, order, miss;
 let race = false, began = 0, best = Infinity;
 
+/* local */
 // The guide describes the visible position. It never runs a move, peeks at
 // the winning line or touches the timer when it opens.
 function guideCue(copy) {
   txt("practice-next", copy);
-  document.body.dataset.racing = String(race && open);
 }
 $("practice-help").onclick = () => {
   const guide = $("practice-guide");
   guide.showModal();
   guide.scrollTop = 0;
 };
+/* end-local */
 function paint() {
+  document.body.dataset.racing = String(race && open);
   const history = game.history({verbose:true});
   board.set({ fen:game.fen(), side:colour, seat:open ? colour : null, last:history.at(-1)?.lan });
   $("seat").hidden = false;
@@ -103,11 +105,13 @@ function promptMove() {
   const lastMove = game.history().at(-1);
   const cue = step ? name(colour==="w"?"b":"w")+" played "+lastMove+". " : "";
   txt("ask",cue+(blind ? "Make your move on the board." : "Choose a move or play on the board."));
+  /* local */
   guideCue(race ? "Your timer is running. Play on the board. The other side replies automatically. Choose End timed run to return to untimed practice." :
     step ? "You’ve already made the first move. Can you give check again and cover every escape? Finish the position with one more move." :
     name(colour) + " to play. Can you checkmate in " + left + (left === "one" ? " move?" : " moves?") +
     (blind ? " Tap a piece, then its destination. Show choices brings back both suggestions." :
       " Pick one of the two moves, or tap a piece and then its destination. There’s no timer."));
+  /* end-local */
   txt("option",race ? "End timed run" : blind ? "Show choices" : "Hide choices");
   if (blind) {
     $("moves").replaceChildren();
@@ -200,10 +204,12 @@ function inspect(branch, ply, keyboard = false) {
     movesBox.replaceChildren(action("Retry",()=>{ retry(); focus(); }),action(last()?"Your run":"Next →",advance));
     $("feedback").append(action("Compare your line",()=>inspect("attempt",miss.moves.length)));
   }
+  /* local */
   guideCue(!end ? "Step through one move at a time. Use the moves below the board to go back and see what changed." :
     forced ? "Your first move worked. Choose Show reply to see the only escape, then find the finishing move." :
     trap ? "Follow the king. Which square was still safe? Try the position again or choose See the line to watch the finish." :
     "Checkmate. Tap Start below the board and replay each move to see how the last escape disappeared.");
+  /* end-local */
   if (keyboard) line.children[ply].focus({preventScroll:true});
   else focus();
 }
@@ -250,7 +256,9 @@ function play(uci) {
     race = false;
     if (miss.moves.length>step+1) game.move(miss.moves.at(-1));
     paint();
+    /* local */
     guideCue("The timer has stopped. Practise here keeps this position. Restart race goes back to the first puzzle and starts the clock again.");
+    /* end-local */
     txt("call","Timed run ended");
     txt("title","They found a way out.");
     txt("ask",miss.note);
@@ -280,7 +288,9 @@ function summary(when) {
     txt("title",elapsed.toFixed(1)+" seconds");
     txt("ask",(elapsed<previous && isFinite(previous)?"A new best. ":"")+"Best this visit · "+best.toFixed(1)+" seconds.");
   }
+  /* local */
   guideCue("You reached the end of the five positions. Play again starts an untimed practice run. Race yourself starts the clock immediately.");
+  /* end-local */
   txt("feedback","Race yourself · Five in a row on the board. Time appears at the end.");
   $("moves").replaceChildren(action("Play again",()=>{start();focus();}),action("Race yourself",()=>{start(true);focus();}));
   focus();

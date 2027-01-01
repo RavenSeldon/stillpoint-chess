@@ -16,6 +16,12 @@ Open `arena/local/dist-demo/Stillpoint-Thousand.html` directly. Keep `Counterpla
 
 The optional browser suite uses Playwright from the parent Arena development install. With Chromium installed, run `npm --prefix arena/local run test:browser`. Set `CHECK_WEBKIT=1` to also test WebKit.
 
+## GitHub Pages
+
+Run `npm --prefix arena/local run build:pages` for the public edition. It writes `dist-demo/pages/index.html` and `dist-demo/pages/practice/index.html`. The Pages workflow places these under `/stillpoint-chess/arena/` and preserves the original rehearsal under `arena/hundred/`. The public edition links to First Light and leaves the Sīdus guide in the offline build. Both editions use simulated rivals.
+
+After the workflow’s packaging step, run `npm run test:pages` from the repository root with Chromium installed. Set `CHECK_WEBKIT=1` to check both browsers. The test exercises the project subpath, visits both rehearsals and checks that a stale Arena response in First Light’s cache cannot override the public lobby.
+
 ## Boundaries
 
 - The original Arena build, hosted rehearsal and First Light offline cache remain independent. This version writes its own local save keys. A paused game never advances in another room.

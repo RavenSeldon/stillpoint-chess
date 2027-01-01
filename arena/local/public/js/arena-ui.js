@@ -28,7 +28,7 @@ export function icon(key) {
   line.setAttribute("d", paths[key]); svg.append(line); return svg;
 }
 export function specs(size,tc="5 + 3") {
-  return [["players",size.toLocaleString("en-US")+" players"],["clock",tc],["ticket","Free entry"]].map(([k,t])=>h("span",icon(k),t));
+  return [["players",(size-1).toLocaleString("en-US")+" bots + you"],["clock",tc],["ticket","Free entry"]].map(([k,t])=>h("span",icon(k),t));
 }
 export function rosterCard({name, index, num, lives, label, open, action}) {
   return h(action ? "button.runner" : ".runner", {type:action?"button":null,onclick:action},

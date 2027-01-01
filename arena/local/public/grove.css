@@ -40,6 +40,12 @@ dialog.signup{width:540px}
 .solo .mast nav [aria-current]::after{height:2px;background:linear-gradient(to right,transparent,var(--accent) 28% 72%,transparent)}
 .solo .mast nav [aria-current]::before{position:absolute;content:"";width:8px;height:8px;bottom:-4px;left:calc(50% - 4px);transform:rotate(45deg);background:var(--accent);box-shadow:0 0 12px var(--heart)}
 .solo .gear{gap:17px}
+.first-light,.solo footer a{display:inline-flex;align-items:center;min-height:42px;font:500 .88rem var(--ui);color:var(--muted);text-underline-offset:4px}
+.first-light{white-space:nowrap;color:var(--text);text-decoration:none}
+.first-light::before{content:"☼";font-size:1.4em;color:var(--gold);margin-right:.3em}
+.inplay .first-light{display:none}
+.first-light:hover,.solo footer a:hover{color:var(--gold)}
+@media(max-width:380px){.first-light::before{display:none}.first-light{font-size:.78rem}}
 #sidus{display:flex;align-items:center;gap:7px;border:none;width:auto;white-space:nowrap;font:500 .93rem var(--ui);color:var(--text)}
 #sidus .pixy{width:37px;flex:none;filter:drop-shadow(0 0 7px #f65a9a77)}
 #sidus>span{display:inline}

@@ -1,14 +1,34 @@
 /** Run after npm run demo. Only the offline demo's import graph goes in the file.
  * Keep the JS readable and let the browser link it as ES modules, even on file://.
  */
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = new URL("../dist-demo/", import.meta.url);
 const practice = process.argv.includes("--counterplay");
-const output = new URL(practice ? "Counterplay.html" : "Stillpoint-Thousand.html", root);
-const read = (path) => readFileSync(new URL(path, root), "utf8");
+const pages = process.argv.includes("--pages");
+const output = new URL(pages
+  ? (practice ? "pages/practice/index.html" : "pages/index.html")
+  : (practice ? "Counterplay.html" : "Stillpoint-Thousand.html"), root);
+mkdirSync(new URL("./", output), {recursive:true});
+
+// Both editions share the same chess code. Select the marked UI before following
+// imports, so the local guide is never bundled into the Pages edition.
+function read(path) {
+  const text = readFileSync(new URL(path, root), "utf8");
+  if (path.endsWith(".html")) {
+    return text
+      .replace(/<!-- local -->([\s\S]*?)<!-- end-local -->/g, pages ? "" : "$1")
+      .replace(/<!-- pages ([\s\S]*?) -->/g, pages ? "$1" : "")
+      .replaceAll('href="./Counterplay.html"', pages ? 'href="./practice/"' : 'href="./Counterplay.html"')
+      .replaceAll('href="./Stillpoint-Thousand.html"', pages ? 'href="../"' : 'href="./Stillpoint-Thousand.html"');
+  }
+  if (path.endsWith(".js")) {
+    return text.replace(/\/\* local \*\/([\s\S]*?)\/\* end-local \*\//g, pages ? "" : "$1");
+  }
+  return text;
+}
 function resolve(ref, from = "index.html") {
   const path = posix.join(posix.dirname(from), ref);
   if (!/^[\w./-]+$/.test(path) || path.startsWith("../") || path.startsWith("/")) {
@@ -100,6 +120,9 @@ const page = read(practice ? "practice-shell.html" : "index.html")
   });
 if (!files.has(practice?"js/counterplay.js":"js/demo.js") || /<script\b[^>]*\bsrc=|<link rel="stylesheet"/i.test(page)) {
   throw new Error("Unexpected demo entry or unbundled resources");
+}
+if (pages && (files.has("js/sidus.js") || /Sīdus|id="practice-guide"|href="[^"]+\.html"/i.test(page))) {
+  throw new Error("Local-only content in Pages edition");
 }
 writeFileSync(output, page);
 console.log(`Offline demo (${files.size} modules) saved to ${fileURLToPath(output)}`);

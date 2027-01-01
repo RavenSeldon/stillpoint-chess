@@ -2,6 +2,7 @@
 <html lang="en" data-palette="grove">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- pages <link rel="canonical" href="https://ravenseldon.github.io/stillpoint-chess/arena/practice/"> -->
 <title>Counterplay · Stillpoint Arena</title><link rel="icon" href="./icon.svg">
 <script src="./js/first-paint.js"></script>
 <link rel="stylesheet" href="./app.css"><link rel="stylesheet" href="./arena.css"><link rel="stylesheet" href="./counterplay.css">
@@ -13,6 +14,7 @@
   <a href="./Stillpoint-Thousand.html" class="brand" aria-label="Stillpoint Arena lobby">Stillpoint <span>Arena</span></a>
   <div class="practice-tools">
     <a href="./Stillpoint-Thousand.html" id="lobby">Lobby</a>
+<!-- local -->
     <button type="button" id="practice-help" aria-haspopup="dialog" aria-controls="practice-guide" aria-label="Sīdus guide">
       <svg viewBox="0 0 32 32" aria-hidden="true" width="24" height="24">
         <path fill="currentColor" d="M15 1Q16 14 28 16Q16 18 15 31Q14 18 2 16Q14 14 15 1M25 1Q25 6 30 7Q25 8 25 13Q25 8 20 7Q25 6 25 1"/>
@@ -20,6 +22,7 @@
       </svg>
       <span><span class="practice-name">Sīdus </span>Guide</span>
     </button>
+<!-- end-local -->
   </div>
 </div></header>
 <main class="lab">
@@ -40,6 +43,7 @@
     <div id="prefs"></div>
   </section>
 </main>
+<!-- local -->
 <dialog class="practice-guide" id="practice-guide" aria-labelledby="practice-heading">
   <div class="practice-night" aria-hidden="true"><span>Sīdus<br>Guide</span></div>
   <form method="dialog">
@@ -66,5 +70,6 @@
     <button class="primary">Back to the board</button>
   </form>
 </dialog>
+<!-- end-local -->
 <script type="module" src="./js/counterplay.js"></script>
 </body></html>

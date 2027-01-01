@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141123">
 <title>The Thousand · Stillpoint</title>
+<!-- pages <link rel="canonical" href="https://ravenseldon.github.io/stillpoint-chess/arena/">
+<meta name="description" content="Play a free two-heart chess tournament against up to 999 computer rivals. Try Blitz, practise openings or follow a replay."> -->
 <link rel="icon" href="./icon.svg">
 <script src="./js/first-paint.js"></script>
 <link rel="stylesheet" href="./app.css">
@@ -25,6 +27,7 @@
 <button id="tab-lobby">Arena</button><button id="tab-blitz">Blitz</button><button id="tab-dojo">Dojo</button><button id="tab-bracket">Bracket</button><button id="tab-fan">Counterplay</button><button id="tab-seat" hidden>My board</button>
 </nav>
 <div class="gear">
+<!-- local -->
 <button id="sidus" aria-haspopup="dialog" aria-label="Sīdus guide">
 <svg class="pixy" viewBox="0 0 60 48" aria-hidden="true">
 <defs>
@@ -36,6 +39,8 @@
 <path fill="#ffe7a7" d="M30 0Q30 9 37 10Q30 11 30 18Q29 11 23 10Q29 9 30 0Z"/>
 </svg>
 <span><span>Sīdus </span>guide</span></button>
+<!-- end-local -->
+<!-- pages <a class="first-light" href="../">First Light</a> -->
 <button id="settings" aria-label="Settings" title="Colours and comfort"></button>
 </div></div></header>
 <main class="wrap">
@@ -49,7 +54,9 @@
 <div class="specs" id="specs"></div>
 <div class="actions"><button id="enter" class="primary" disabled>Opening…</button><button id="watch">Watch replay</button></div>
 </div>
+<!-- local -->
 <button id="spark" title="Open the Sīdus guide" aria-label="Ask Pixy for a guide" aria-haspopup="dialog"></button>
+<!-- end-local -->
 </section>
 <section class="leisure" aria-labelledby="clockless">
 <div class="shelf"><h2 id="clockless">Off the clock</h2><i></i><span>Solo <b>·</b> Local play</span></div>
@@ -81,7 +88,12 @@
 <section id="play" hidden>
 <div id="gamebar"><div id="gameinfo"></div><div class="row"><button id="skip">Skip wait</button><button id="again">New event</button></div></div>
 <div id="seat"></div></section>
-<footer class="outside"><span>Stillpoint &nbsp; ✦ &nbsp; BEN.MD</span><div class="row"><button id="help">Sīdus guide</button><button id="rules">House rules</button><button id="credits">Credits &amp; licences</button></div></footer>
+<footer class="outside"><span>Stillpoint &nbsp; ✦ &nbsp; BEN.MD</span><div class="row">
+<!-- pages <a href="./hundred/">The Hundred</a><a href="./source.zip" download>Source</a> -->
+<!-- local -->
+<button id="help">Sīdus guide</button>
+<!-- end-local -->
+<button id="rules">House rules</button><button id="credits">Credits &amp; licences</button></div></footer>
 </main>
 <noscript>Open in a browser with JavaScript enabled to play.</noscript>
 <script type="module" src="./js/demo.js"></script>

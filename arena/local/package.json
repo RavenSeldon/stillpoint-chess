@@ -5,6 +5,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "node scripts/build-demo.js && node scripts/portable.js && node scripts/portable.js --counterplay",
+    "build:pages": "node scripts/build-demo.js && node scripts/portable.js --pages && node scripts/portable.js --pages --counterplay",
     "test": "node --test tests/*.test.js",
     "test:browser": "npm run build && node tests/offline-1000.mjs && node tests/private-counterplay.mjs && node tests/pixy.mjs"
   }

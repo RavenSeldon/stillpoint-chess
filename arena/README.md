@@ -4,9 +4,9 @@ A free 1v1 chess battle royale. One hundred players open on fifty boards. Everyo
 
 **[Run the live playtest](PLAYTEST.md)** · [Full tournament plan](THE-HUNDRED.md) · [Four-player warm-up](OPENING-NIGHT.md) · [Artwork](ART-DIRECTION.md) · [Licences](THIRD_PARTY_NOTICES.md)
 
-[Open the scripted rehearsal](https://ravenseldon.github.io/stillpoint-chess/arena/?v=red-thread-1#thread) · [Matching source](https://ravenseldon.github.io/stillpoint-chess/arena/source.zip?v=red-thread-1)
+[Open the scripted rehearsal](https://ravenseldon.github.io/stillpoint-chess/arena/hundred/#thread) · [Matching source](https://ravenseldon.github.io/stillpoint-chess/arena/source.zip)
 
-GitHub Pages serves only the browser rehearsal, added after the trainer generates its offline manifest. The invitation server, player records, Twitch connection and staff desk stay separate. Use a new version query when publishing a changed rehearsal so a previously cached copy cannot mask the update.
+[Arena](https://ravenseldon.github.io/stillpoint-chess/arena/) opens The Thousand. The original Hundred lives at [arena/hundred/](https://ravenseldon.github.io/stillpoint-chess/arena/hundred/). GitHub Pages serves browser simulations only. The invitation server, player records, Twitch connection and staff desk stay separate. First Light’s service worker leaves Arena requests to the browser.
 
 ## Red Thread
 
