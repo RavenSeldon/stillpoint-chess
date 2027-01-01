@@ -131,6 +131,23 @@ test("promotion chooser offers all four pieces and respects Escape", async ({ pa
   await expect(page.getByRole("button", { name: "Promote to rook" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-square="c8"]')).toHaveAttribute("aria-label", /White rook/);
+  await expect(page.locator('[data-square="c8"]')).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator('[data-square="b8"]')).toBeFocused();
+});
+
+test("a Pixy underpromotion keeps the study's Reset action focused", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-portal="pixy"]').click();
+  await page.locator("#pixy-prev").click();
+  await page.locator('#pixy-board [data-square="f7"]').press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 3; i++) await page.keyboard.press(tabKey(page));
+  await expect(page.getByRole("button", { name: "Promote to knight" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#pixy-message")).toContainText("f8=N#");
+  await expect(page.locator("#pixy-reset")).toBeFocused();
 });
 
 test("arrows respect board edges and orientation, Escape returns to the selected square, Tab exits", async ({ page }) => {

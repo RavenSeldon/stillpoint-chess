@@ -308,7 +308,9 @@ export class BoardView {
   }
 
   private focusSquare(square: string) {
-    this.root.querySelector<HTMLElement>(`[data-square="${square}"]`)?.focus();
+    // Play can replace the entire mount when accepting a move.
+    const mount = this.root.isConnected ? this.root : this.root.ownerDocument.getElementById(this.root.id);
+    mount?.querySelector<HTMLElement>(`[data-square="${square}"]`)?.focus();
   }
 
   /** Underpromotion is real chess: always ask, never silently default to a queen. */
@@ -327,11 +329,17 @@ export class BoardView {
     row.className = "promotion-choices";
     const finish = (uci: string | null) => {
       this.pendingPromotion = null;
-      if (uci) options.onMove!(uci);
-      else {
+      if (!uci) {
         this.render(game, options);
         this.focusSquare(pending.from);
+        return;
       }
+      const owner = overlay.ownerDocument;
+      const hadFocus = overlay.contains(owner.activeElement);
+      options.onMove!(uci);
+      // Recover lost keyboard focus without overriding a study's next action.
+      if (hadFocus && !overlay.isConnected && owner.activeElement === owner.body)
+        this.focusSquare(pending.to);
     };
     for (const piece of ["q", "r", "b", "n"]) {
       const move = pending.moves.find((candidate) => candidate.uci.endsWith(piece));
