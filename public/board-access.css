@@ -17,7 +17,7 @@ body:is([data-theme=paper],[data-theme=ember]) .nav-link.active { color:var(--te
 }
 input::placeholder { opacity:1; }
 body:is([data-theme=paper],[data-theme=ember]) { --field-strength:76%; }
-:is(.workspace-grid,.course-unit-field,.today-focus) :is(input:not([type=checkbox]),select):not(:hover) {
+:is(.workspace-grid,.course-unit-field,.today-focus) input:not([type=checkbox]):not(:hover) {
   border-color:color-mix(in srgb, var(--muted) var(--field-strength,62%), var(--panel-soft));
 }
 

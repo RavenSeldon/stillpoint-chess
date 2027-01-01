@@ -41,7 +41,7 @@ body:is([data-theme=paper],[data-theme=ember]) {
   letter-spacing:.003em;
   cursor:pointer;
 }
-select, input:not([type=checkbox]):not([type=file]) { border-radius:11px; }
+input:not([type=checkbox]):not([type=file]) { border-radius:11px; }
 .button-row:has(#new-game,#resign,#export-pgn,#master-next,#opening-next) .btn { flex:1 1 auto; }
 .button-row:has(#resign) .btn { padding-inline:10px; }
 .button-row:has(#blunder-delete) .btn { flex:1 1 10rem; }
@@ -217,7 +217,7 @@ label.btn:has(+ input:focus-visible) {
 body[data-text-size=large] :is(.btn,.subtab,.alternative-tab,.move-chip,.line-move) { font-size:1rem; }
 @media (max-width:980px) {
   /* Keep keyboard focus below the sticky, two-row phone header. */
-  .main-content :is(.btn,.subtab,.alternative-tab,.bank-item,.red-portal,.guide-close,#quiet-art) { scroll-margin-top:124px; }
+  .main-content :is(select,.btn,.subtab,.alternative-tab,.bank-item,.red-portal,.guide-close,#quiet-art) { scroll-margin-top:124px; }
   .nav-link { gap:7px; padding-inline:10px; }
   .nav-link.active::after { display:none; }
 }
@@ -250,4 +250,118 @@ body[data-art=quiet] {
   }
   :is(.btn,.subtab):disabled { border-color:GrayText; }
   label.btn:has(+ input:focus-visible), button:not(.square):focus-visible { outline-color:Highlight; }
+}
+
+/* Each picker remains a single native select. The icon and the chevron
+   share its grid cell and pass taps and pointer presses through to it. */
+.field-row:has(> select) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,64%);
+  grid-template-areas:"caption choice";
+  align-items:center;
+  gap:7px 12px;
+}
+.field-row:has(> select) > label { grid-area:caption; overflow-wrap:anywhere; }
+.field-row > :is(select,.picker-value) {
+  grid-area:choice;
+  min-width:0;
+  align-self:stretch;
+  padding:10px 13px;
+  font:550 .875rem/1.4 var(--font-ui);
+  color:var(--text);
+  background:var(--key-surface);
+  transition:border-color .14s, background-color .14s, box-shadow .14s;
+}
+.field-row > select {
+  width:100%;
+  max-width:none;
+  min-height:46px;
+  border:1px solid var(--key-edge);
+  border-radius:13px;
+  box-shadow:var(--key-rim);
+  text-overflow:ellipsis;
+  cursor:pointer;
+}
+.picker-value { display:none; }
+.field-row > select option { background-color:var(--panel); color:var(--text); }
+.field-row > select:focus-visible { outline:3px solid var(--trim); outline-offset:3px; }
+.field-row > select:disabled { border-style:dashed; box-shadow:none; opacity:1; cursor:not-allowed; }
+.field-row > select:disabled, .field-row > select:disabled + .picker-value {
+  color:var(--muted); background:var(--panel-soft);
+}
+.field-row > .rl-icon {
+  grid-area:choice;
+  z-index:1; pointer-events:none;
+  align-self:center;
+  margin-inline-start:15px;
+  width:20px; height:20px;
+  color:var(--key-ink);
+}
+.today-controls .field-row > :is(select,.picker-value) { padding-inline-start:44px; font-weight:600; }
+.field-row.guide-language { max-width:none; grid-template-columns:minmax(0,1fr) minmax(0,44%); }
+.field-row:is(.master-choice,.course-unit-field),
+.field-row:has(> :is(#opening-select,#endgame-select,#calculation-select)),
+.today-controls .field-row {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"caption" "choice";
+}
+.today-controls { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+.today-controls .field-row { align-content:end; }
+.today-controls select { min-height:48px; }
+body[data-text-size=large] .field-row :is(select,.picker-value) { font-size:1rem; }
+
+@supports (appearance:none) and selector(:has(*)) {
+  @media (forced-colors:none) {
+    .field-row > select { appearance:none; padding-inline-end:46px; }
+    .field-row > .picker-value:not(:empty) {
+      display:flex; align-items:center; margin:1px; border-radius:12px;
+      padding-inline-end:46px; pointer-events:none; overflow-wrap:anywhere; text-wrap:balance;
+    }
+    .field-row:has(> select)::before,
+    .field-row:has(> select)::after {
+      content:""; grid-area:choice; align-self:center; justify-self:end;
+      z-index:1; pointer-events:none;
+    }
+    .field-row:has(> select)::before {
+      box-sizing:border-box; width:30px; height:30px; margin-inline-end:10px; border-radius:50%;
+      background:var(--key-active); border:1px solid color-mix(in srgb,var(--mark) 25%,transparent);
+    }
+    .field-row:has(> select)::after {
+      box-sizing:border-box; width:11px; height:11px; margin:0 19.5px 3px 0;
+      border:solid var(--mark); border-width:0 2px 2px 0;
+      transform:rotate(45deg); border-radius:1px;
+    }
+    .field-row:has(> select:disabled)::before { display:none; }
+    .field-row:has(> select:disabled)::after { border-color:var(--muted); }
+    .field-row:has(> select:disabled) > .rl-icon { color:var(--muted); }
+    .field-row:has(> select:is(:focus-visible,:open))::before { background:var(--mark); }
+    .field-row:has(> select:is(:focus-visible,:open))::after { border-color:var(--on-accent); }
+    [data-art=quiet] .field-row:has(> select)::before { display:none; }
+    [data-art=quiet] .field-row:has(> select)::after { border-color:var(--mark); }
+  }
+}
+@media (hover:hover) {
+  .field-row select:enabled:hover, .field-row select:enabled:hover + .picker-value { border-color:var(--mark); background-color:var(--key-active); }
+}
+@media (forced-colors:active) {
+  .field-row > select { color:ButtonText; border-color:ButtonText; }
+  .field-row > select:disabled { color:GrayText; border-color:GrayText; }
+  .field-row > select:focus-visible { outline-color:Highlight; }
+  .field-row > .rl-icon { display:none; }
+  .today-controls .field-row > select { padding-inline-start:10px; }
+}
+@media (max-width:700px), (min-width:981px) and (max-width:1230px) {
+  .field-row:has(> select), .field-row.guide-language {
+    grid-template-areas:"caption" "choice"; grid-template-columns:minmax(0,1fr);
+  }
+}
+@media (any-pointer:coarse) {
+  .field-row > :is(select,.picker-value) { font-size:1rem; }
+}
+/* Reflow within the actual practice card, including beside the room art. */
+@container practice (width < 460px) {
+  .today-controls .field-row { grid-column:1 / -1; }
+}
+@container practice (width < 560px) {
+  .today-controls:lang(nl) .field-row { grid-column:1 / -1; }
 }

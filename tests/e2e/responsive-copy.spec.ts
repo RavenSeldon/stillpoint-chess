@@ -27,6 +27,14 @@ for (const language of ["en", "fr", "nl", "zh"]) {
             const nav = document.querySelector<HTMLElement>(".navigation")!;
             if (innerWidth > 980 && nav.scrollWidth > nav.clientWidth + 1) issues.push("sidebar overflow");
             if (document.documentElement.scrollWidth > innerWidth + 1) issues.push("page overflow");
+            for (const select of document.querySelectorAll<HTMLSelectElement>(".field-row > select")) {
+              const value = select.nextElementSibling as HTMLElement | null;
+              const box = select.getBoundingClientRect();
+              if (!box.width || !box.height) continue;
+              if (box.height < 44 || box.right > innerWidth + 1 || box.left < -1) issues.push(select.id + " outside viewport or too short");
+              if (value?.textContent !== select.selectedOptions[0].label) issues.push(select.id + " mismatched label");
+              if (!value || value.scrollWidth > value.clientWidth + 1 || value.scrollHeight > box.height + 1) issues.push(select.id + " clipped");
+            }
             for (const control of document.querySelectorAll<HTMLElement>(".nav-link, .btn, .subtab, .alternative-tab, .bank-item, .move-chip, .line-move, #quiet-art, .guide-close")) {
               const box = control.getBoundingClientRect();
               if (!box.width || !box.height) continue;

@@ -110,3 +110,33 @@ test("completing an offline status update cannot swallow a Play click in Setting
   await expect(page.locator("main")).toHaveAttribute("data-room", "play", { timeout: 3000 });
   await expect(page.getByRole("heading", { name: "走出第一步，就已经开始了" })).toBeVisible();
 });
+
+test("picker icons pass clicks through and the native value stays in sync", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/");
+  for (const [id, name] of [["today-goal", "Practice goal"], ["today-duration", "Practice length"]]) {
+    const field = page.getByRole("combobox", { name, exact: true });
+    await expect(field).toHaveId(id);
+    await field.scrollIntoViewIfNeeded();
+    expect(await field.evaluate(select => {
+      const box = select.getBoundingClientRect();
+      return [box.left + 24, box.left + box.width / 2, box.right - 24]
+        .every(x => document.elementFromPoint(x, box.top + box.height / 2) === select);
+    })).toBe(true);
+    await expect(page.locator("#" + id + " + .picker-value")).toHaveAttribute("aria-hidden", "true");
+  }
+  await page.locator("#today-goal").selectOption("tactics");
+  await page.locator("#today-duration").selectOption("open");
+  await expect(page.locator("#today-goal + .picker-value")).toHaveText("Tactical seeing");
+  await expect(page.locator("#today-duration + .picker-value")).toHaveText("Open-ended");
+
+  // Strength changes in place, without a render of the whole room.
+  await page.locator("[data-portal=play]").click();
+  await page.locator("#strength-choice").selectOption("1");
+  await expect(page.locator("#strength-choice + .picker-value")).toHaveText("Novice · depth 1");
+  if (browserName === "chromium") {
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(page.locator("#strength-choice + .picker-value")).toBeHidden();
+    await expect(page.locator("#strength-choice")).not.toHaveCSS("appearance", "none");
+  }
+});

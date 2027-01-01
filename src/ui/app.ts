@@ -809,6 +809,19 @@ export class App {
     if (restoreId) $(restoreId)?.focus();
     else if (restoreSquare) this.root.querySelector<HTMLElement>(`[data-square="${restoreSquare}"]`)?.focus();
     this.localizer.apply();
+    // A closed native picker clips long names. Let the localized value wrap
+    // in the same grid cell. Only the select handles input, focus and speech.
+    this.root.querySelectorAll<HTMLSelectElement>(".field-row > select").forEach(select => {
+      const value = document.createElement("span");
+      value.className = "picker-value";
+      value.setAttribute("aria-hidden", "true");
+      value.translate = false;
+      const sync = () => { value.textContent = select.selectedOptions[0]?.label ?? ""; };
+      sync();
+      select.addEventListener("input", sync);
+      select.addEventListener("change", sync);
+      select.after(value);
+    });
   }
   private renderMain() {
     switch (this.view) {
@@ -941,7 +954,7 @@ export class App {
     return `${redHeading(language, this.quietArtwork, theme, esc(copy.heading), esc(copy.free))}
       <div class="today-strip"><span class="overline">${esc(copy.eyebrow)}</span><i></i>
         <span class="current-mode"><span class="status-dot"></span>${esc(copy.privacy)}</span>${artSwitch(language, this.quietArtwork)}</div>
-      <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label><select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label><select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
+      <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label>${emblem("compass")}<select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label>${emblem("clock")}<select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
       ${portals(language)}</div>
       <aside class="today-details" aria-labelledby="today-details-title">
         <div><h2 id="today-details-title">${esc(copy.glance)}</h2>
