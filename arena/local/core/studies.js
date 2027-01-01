@@ -1,0 +1,148 @@
+/** Composed positions for the stage. The first pair comes from Rook's review. */
+export const STUDIES = {
+  a: {
+    title: "The pawn that shut the door",
+    fen: "8/8/8/8/3N4/p7/2K5/k7 b - - 0 1",
+    line: ["a3a2", "d4b3"],
+    thought: "Black's own pawn takes away the king's last square, so a lone knight can give mate.",
+    by: null,
+  },
+  b: {
+    title: "The same four pieces",
+    fen: "k7/p1K5/1N6/8/8/8/8/8 b - - 0 1",
+    line: ["a7b6"],
+    thought: "Black has one legal move, and it takes White's last piece. White can never give mate.",
+    by: null,
+  },
+  c: {
+    title: "The last square",
+    fen: "8/1P6/kBK5/8/8/8/8/8 w - - 0 1",
+    line: ["b7b8n"],
+    thought: "The bishop and king already cover every escape. Only one promotion gives check. The other three leave Black stalemated.",
+    by: null,
+  },
+  d: {
+    title: "An unexpected gift",
+    fen: "5r1k/6pp/4Q2N/8/8/8/2K5/8 w - - 0 1",
+    line: ["e6g8", "f8g8", "h6f7"],
+    thought: "The rook can take a knight on f7. What if White could lure that rook onto its own king’s last escape square first?",
+    by: null,
+  },
+  e: {
+    title: "The long way across",
+    fen: "7k/6p1/6K1/8/8/R7/8/8 w - - 0 36",
+    line: ["a3a8"],
+    thought: "The rook can check from two directions. Which one keeps the king off g8?",
+    by: null,
+  },
+  f: {
+    title: "Two guards too many",
+    fen: "8/8/8/8/8/2k1n3/P7/KR6 b - - 0 35",
+    line: ["e3c2"],
+    thought: "White's rook and pawn guard the corner a little too well. Black's king takes away b2. Who can jump over the guards?",
+    by: null,
+  },
+  g: {
+    title: "One square from home",
+    fen: "kn6/p1K5/1P6/8/8/8/8/8 w - - 0 43",
+    line: ["b6b7"],
+    thought: "Both black pieces box in their king. Can the pawn give check before it promotes?",
+    by: null,
+  },
+  h: {
+    title: "A bishop gets close",
+    fen: "8/8/8/8/8/7b/5k1P/6NK b - - 0 36",
+    line: ["h3g2"],
+    thought: "The knight on g1 and the pawn on h2 box in their own king. Which square can the black king protect for the bishop?",
+    by: null,
+  },
+  i: {
+    title: "White can still castle",
+    fen: "8/8/8/8/8/2N1pkpP/8/4K2R w K - 0 25",
+    line: ["e1g1"],
+    thought: "White still has the right to castle. A rook check on its own lets the king slip out through g2. Who could cover it?",
+    by: null,
+  },
+  j: {
+    title: "After Black’s g7–g5",
+    fen: "8/4NN2/8/R4Ppk/8/7K/8/8 w - g6 0 34",
+    line: ["f5g6"],
+    thought: "Black just played g7–g5. Two pawns block the rook's view of the king. Can a single move clear both?",
+    by: null,
+  },
+  k: {
+    title: "The reluctant shield",
+    fen: "8/8/7b/6r1/3n4/k7/PR6/K7 b - - 0 36",
+    line: ["g5g1", "b2b1", "d4c2"],
+    thought: "A knight check straight away lets the king reach b1. Can you force White's own rook to take that square first?",
+    by: null,
+  },
+  l: {
+    title: "A check in reply",
+    fen: "3Q4/6B1/6bb/6pk/8/7K/8/4N3 w - - 0 36",
+    line: ["d8d1", "g5g4", "d1g4"],
+    thought: "White can check along a diagonal. Black will answer with a check of their own. Can the same queen solve both problems?",
+    by: null,
+  },
+};
+
+// Separate positions for private practice. Nothing from this deck goes into
+// the host's vote, so browsing the break does not reveal the next solution.
+export const BREAK_STUDIES = [
+  {
+    title: "The last rank",
+    fen: "8/7b/8/8/6r1/4k3/8/4K3 b - - 0 40",
+    line: ["g4g1"],
+    hint: "Black's king covers every escape onto the second rank. Which line is still open?",
+    finish: "The rook covers the first rank. The two kings are close enough for Black to cover d2, e2 and f2.",
+  },
+  {
+    title: "The safest check",
+    fen: "7k/8/5K2/3P4/8/4P1Q1/8/8 w - - 0 36",
+    line: ["g3g7"],
+    hint: "The queen can check six ways. Look for a square next to both kings.",
+    finish: "The white king protects g7. The queen covers g8 and h7 at the same time.",
+  },
+  {
+    title: "Cornered",
+    fen: "5q2/8/8/8/2n5/7k/8/7K b - - 0 36",
+    line: ["f8f1"],
+    hint: "Black's king already has g2 and h2. Find a check that also covers g1.",
+    finish: "The queen travels the length of the board to take away the whole first rank.",
+  },
+  {
+    title: "Which rook?",
+    fen: "5k2/8/4R1K1/4R3/8/8/8/8 w - - 0 36",
+    line: ["e6e8"],
+    hint: "White's king guards f7 and g7. Leave a rook behind to guard e7.",
+    finish: "One rook covers the eighth rank. Moving it also clears the other rook's path to e7.",
+  },
+  {
+    title: "A long diagonal",
+    fen: "8/k7/8/1K6/7N/6Q1/8/5B2 w - - 0 36",
+    line: ["g3c7", "a7a8", "f1g2"],
+    hint: "Drive the king to a8 with the queen. Look all the way back to f1 for the finish.",
+    finish: "The queen covers a7, b7 and b8. From g2 the bishop checks along the long diagonal to a8.",
+  },
+  {
+    title: "Twice in a row",
+    fen: "8/8/8/8/6k1/1q5R/1r4PK/8 b - - 0 35",
+    line: ["b3h3", "h2g1", "h3g2"],
+    hint: "The queen can take the rook with check. What would the rook on b2 protect next?",
+    finish: "Black captures twice. The rook on b2 guards the queen on g2, right next to White's king.",
+  },
+  {
+    title: "The rook that cannot move",
+    fen: "8/8/7p/6rk/6n1/1B3RK1/8/8 w - - 0 36",
+    line: ["b3f7", "g5g6", "f3f5"],
+    hint: "First make the black rook step between your bishop and the king.",
+    finish: "Black’s rook could block the check by returning to g5, but that would expose its king to the bishop.",
+  },
+  {
+    title: "The countercheck",
+    fen: "8/8/8/8/8/1r3k1r/6NB/7K b - - 0 36",
+    line: ["b3b1", "g2e1", "b1e1"],
+    hint: "Keep the bishop pinned on h2. The other rook can check from the first rank.",
+    finish: "The knight blocks the rook and checks the black king. Capturing the knight answers the check and delivers mate.",
+  },
+];

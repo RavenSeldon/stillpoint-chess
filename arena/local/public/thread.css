@@ -1,0 +1,115 @@
+/* One continuous line through confirmed results. Each stop also has a
+   written label, so no one has to read a colour or a shape to know the score. */
+.rt-thread {
+  --thread: #ff4156;
+  container-type: inline-size;
+  margin: 0 0 20px;
+  color: var(--text);
+  background: linear-gradient(105deg,color-mix(in srgb,var(--thread) 8%,transparent),transparent 46%),var(--panel);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--thread);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+[data-palette=washi] .rt-thread {--thread:#ad1731}
+:root:is([data-palette=redlight],[data-palette=washi]) .rt-thread {border-radius:2px}
+.rt-body {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(min-content,max-content);
+  gap: 12px 24px;
+  padding: 14px clamp(14px,2cqi,26px) 16px;
+  align-items: center;
+}
+.rt-heading,.rt-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rt-actions {justify-content:flex-end}
+.rt-heading svg {width:3.2rem;height:1.5rem;stroke:var(--thread);stroke-width:2;fill:none;stroke-linecap:round}
+.rt-heading h3 {margin:0;font:700 .82rem/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.rt-heading small {font-size:.8rem;margin-inline-start:.35rem}
+.rt-intro p {max-width:none;margin:6px 0 0;font:400 .94rem/1.55 var(--ui);color:var(--muted)}
+.rt-intro strong {margin-inline-end:.4rem;font:600 1.2rem/1.25 var(--read);color:var(--text)}
+.rt-actions button {min-height:44px;font:600 .87rem/1.3 var(--ui)}
+.rt-actions .rt-tie,.rt-actions .rt-carry {
+  background:color-mix(in srgb,var(--thread) 10%,var(--panel));
+  border:1px solid var(--thread);
+}
+.rt-actions .rt-release {border-color:transparent;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:4px}
+.rt-line {
+  grid-column:1/-1;
+  margin:2px 0 0;
+  padding:0;
+  display:flex;
+  gap:10px 0;
+  flex-wrap:wrap;
+  list-style:none;
+}
+.rt-line li {
+  display:grid;
+  justify-items:center;
+  align-items:center;
+  grid-template-rows:auto 1.25rem auto;
+  flex:1 0 4.4rem;
+  max-width:11rem;
+  font:600 .82rem/1.3 var(--ui);
+  text-align:center;
+  background:linear-gradient(var(--thread),var(--thread)) no-repeat center/100% 1.5px;
+}
+.rt-line li:first-child {background-position:right center;background-size:50% 1.5px}
+.rt-line li:last-child {background-position:left center;background-size:50% 1.5px}
+.rt-line li:only-child {background-position:right center;background-size:50% 1.5px}
+.rt-line small {font:400 .75rem/1.4 var(--mono);letter-spacing:.035em}
+.rt-line li::before {
+  content:"";
+  grid-row:2;
+  width:.46rem;
+  height:.46rem;
+  background:var(--panel);
+  border:2px solid var(--thread);
+  border-radius:100%;
+}
+.rt-line li.rt-seat::before {border-radius:0;transform:rotate(45deg);background:var(--thread)}
+.rt-line li[data-result=Win]::before,.rt-line li[data-result=Survived]::before {
+  background:var(--text);
+  box-shadow:0 0 0 3px var(--panel);
+}
+.rt-line li:is([data-result=Survived],[data-result=Crown]) b {color:var(--gold)}
+.rt-line li[data-result=Crown]::before {background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 3px var(--panel),0 0 0 4px var(--gold)}
+.rt-line b {font-weight:600}
+.rt-line .rt-seat b {font:700 .88rem/1.2 var(--mono)}
+@container (max-width: 52rem) {
+  .rt-body {grid-template-columns:minmax(0,1fr);gap:10px}
+  .rt-actions {justify-content:flex-start}
+  .rt-actions button {flex:1 1 auto}
+  .rt-actions .rt-release {flex-grow:0}
+  .rt-line {grid-row:2}
+}
+@container (max-width: 28rem) {
+  .rt-heading small {margin-inline-start:0}
+  .rt-line li {flex-basis:4.5rem;max-width:none;font-size:.76rem}
+  .rt-line small {font-size:.7rem}
+}
+@media (forced-colors:active) {
+  .rt-heading svg {stroke:CanvasText}
+  .rt-line li::before {border-color:CanvasText}
+}
+
+/* The small return strip sits above the reveal. It never takes focus on
+   an incoming update, and stays out of broadcast and public seat links. */
+.rt-resume {
+  width:100%;min-height:48px;display:flex;align-items:center;gap:.7rem 1rem;
+  flex-wrap:wrap;text-align:left;padding:.6rem 1rem;margin:0 0 16px;
+  background:var(--panel);border:1px solid var(--line);
+  font:500 .94rem/1.35 var(--ui);color:var(--text)
+}
+.rt-resume[hidden]{display:none}
+.rt-resume .rt-pin{display:flex;gap:.55rem;align-items:center;font:700 .83rem/1.35 var(--mono)}
+.rt-pin svg{width:2.25rem;height:1.2rem;stroke:var(--accent);stroke-width:2.55;fill:none;stroke-linecap:round}
+.rt-resume .rt-result{color:var(--muted)}
+.rt-resume b{margin-inline-start:auto;font:600 .91rem/1.25 var(--ui);color:var(--gold)}
+.rt-thread{scroll-margin-top:16px}
+.rt-intro .rt-pairing{font:500 .82rem/1.5 var(--mono);color:var(--gold)}
+:root:is([data-palette=redlight],[data-palette=washi]) .rt-resume{border-radius:2px}
+@media(max-width:640px){
+  .rt-resume{gap:.4rem .6rem;padding:.7rem .75rem}
+  .rt-resume .rt-result{order:1;width:100%;font-size:.87rem}
+}
+@media(forced-colors:active){.rt-pin svg{stroke:ButtonText}}

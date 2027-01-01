@@ -1,0 +1,127 @@
+/* Local practice. Leave glare and decoration off the squares. */
+.private-lab {
+  --study-plate: url("./art/doors.webp");
+  --study-rule: color-mix(in srgb, var(--line) 65%, transparent);
+}
+.private-lab .mast { margin-bottom:0 }
+.practice-tools,.practice-tools a,.practice-tools button { display:flex; align-items:center; min-height:44px }
+.practice-tools { gap:clamp(14px,2vw,30px); font:550 .9rem/1.25 var(--ui) }
+#lobby { color:var(--muted); text-decoration:none }
+#lobby:hover { color:var(--text) }
+#practice-help {
+  gap:.45em; padding:.45rem .9rem; border:1px solid var(--line);
+  color:var(--text); border-radius:2rem; font:inherit;
+  background:color-mix(in srgb,var(--panel) 82%,transparent)
+}
+#practice-help svg { color:var(--gold); filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 50%,transparent)) }
+#practice-help:hover { border-color:var(--gold) }
+
+.lab {
+  width:min(92%,1180px); margin:auto; min-height:calc(100svh - 80px);
+  display:grid; grid-template-columns:minmax(0,min(52vw,calc(100svh - 250px),660px)) minmax(305px,400px);
+  gap:clamp(28px,5.5vw,82px); align-items:center; justify-content:center; padding-block:20px 28px
+}
+.playfield,.rail { min-width:0 }
+.private-lab .playfield { container-type:inline-size }
+.private-lab .board { outline:1px solid var(--study-rule); box-shadow:0 15px 70px #0002 }
+.bar,.under { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.bar { font:550 .95rem/1.4 var(--ui); min-height:48px }
+.bar .kicker { display:flex; gap:10px; align-items:center; font-size:.82rem; letter-spacing:.14em }
+.bar .kicker::before { display:inline-block; content:""; width:8px; height:8px; background:currentColor; transform:rotate(45deg); border-radius:2px }
+#round { color:var(--muted); font:550 .85rem var(--mono) }
+#seat { white-space:nowrap }
+#line { color:var(--gold); font:.84rem var(--mono); text-align:right }
+#line.review { display:flex; gap:4px; align-items:center; width:100%; flex-wrap:wrap; justify-content:center; margin-block:4px }
+#line.review button { font:600 .93rem/1 var(--mono); min-width:44px; padding:.45em .68em; color:var(--muted); background:none; border:1px solid transparent; border-radius:6px }
+#line.review button:hover { border-color:var(--line) }
+#line.review button[aria-current] { color:var(--gold); background:var(--soft); border-color:var(--gold) }
+
+.practice-night {
+  display:flex; align-items:center; aspect-ratio:3.13; color:#fff5e7;
+  background:linear-gradient(90deg,#0f0d28b3,transparent 67%),var(--study-plate) center center / 100% auto no-repeat;
+  font:500 clamp(1.5rem,2.2vw,2rem)/1.06 var(--read); letter-spacing:-.04em; padding-inline:6%
+}
+.rail .practice-night { border-radius:18px; margin-bottom:20px }
+.private-lab[data-racing=true] .rail .practice-night { display:none }
+#trail { display:flex; gap:7px; margin-bottom:24px }
+#trail i { height:5px; background:var(--line); border-radius:8px; flex:1 }
+#trail .here { background:var(--accent); outline:1px solid var(--accent); outline-offset:2px }
+#trail .done { background:var(--gold) }
+#trail .replay { border:1px solid var(--gold); background:transparent }
+#trail .seen { background:repeating-linear-gradient(110deg,var(--muted) 0 1px,transparent 1px 5px) }
+.rail h1 { font:600 clamp(2.55rem,3.9vw,4rem)/1.06 var(--read); letter-spacing:-.045em; overflow-wrap:anywhere; margin:.24em 0 .35em; text-wrap:balance; outline:none }
+#call { color:var(--gold) }
+#ask { font:400 clamp(1rem,1.35vw,1.12rem)/1.55 var(--ui); margin:0; color:var(--muted); min-height:3em }
+#moves { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:1.35rem 0 .5rem }
+#moves>button { min-width:0; overflow-wrap:anywhere; min-height:68px; padding:.75em .55em; font:650 1.02rem/1.24 var(--ui); display:flex; align-items:center; gap:.58em; justify-content:center }
+#moves>button:has(img) { font:700 clamp(1rem,1.4vw,1.27rem)/1.25 var(--mono) }
+#moves>button img { width:2em; filter:drop-shadow(0 0 1px #ddd) }
+#moves>button.primary { grid-column:1/-1; min-height:54px; font:700 1.04rem var(--ui); border-color:transparent }
+#moves:empty { display:none }
+.under { justify-content:flex-start; flex-wrap:wrap; gap:1rem }
+.under button,#feedback button { padding:0; min-height:44px; font-size:.925rem; border:0; background:none; color:var(--muted); text-decoration:underline; text-underline-offset:5px; text-decoration-color:var(--line) }
+.under button:hover,#feedback button:hover { color:var(--gold); text-decoration-color:currentColor }
+#skip { margin-left:auto }
+#feedback { color:var(--gold); font:400 1rem/1.55 var(--ui); margin:0 }
+#feedback:not(:empty) { margin-top:.6rem }
+#prefs details { margin-top:18px; border-top:1px solid var(--study-rule) }
+#prefs summary { font-weight:450; color:var(--muted); font-size:.92rem }
+#prefs .themes>div { grid-template-columns:repeat(auto-fit,minmax(95px,1fr)) }
+
+dialog.practice-guide {
+  --inset:clamp(17px,4vw,30px); width:min(495px,92vw); max-height:90svh;
+  overscroll-behavior:contain; padding:0; box-shadow:0 24px 90px #06021866
+}
+.practice-guide .practice-night { font-size:clamp(1.6rem,6vw,2.35rem) }
+.practice-guide form { padding:var(--inset) }
+.practice-guide .guide-close {
+  position:absolute; top:8px; right:8px; width:44px; height:44px; color:#fff5e7;
+  background:#120c26d9; border-radius:50%; border:1px solid #fff5e754; padding:0; font:400 1.45rem var(--ui)
+}
+.practice-guide .kicker { font:600 .72rem/1.5 var(--mono); margin-bottom:.6rem }
+.practice-guide h2 { font-size:clamp(1.6rem,5vw,2rem); overflow-wrap:anywhere; margin-bottom:.48em }
+.practice-guide p { color:var(--muted); margin-bottom:1em }
+.practice-guide b { font-weight:600; color:var(--text) }
+.practice-guide details { border-top:1px solid var(--study-rule) }
+.practice-guide summary { font-weight:550; font-size:.97rem; line-height:1.45 }
+.practice-guide button.primary { margin-top:1rem; width:100% }
+@media(max-width:800px),(max-height:680px) {
+  .rail .practice-night { display:none }
+}
+@media(max-width:800px),(max-height:550px) {
+  .private-lab .mast .wrap { min-height:56px; padding-block:0; gap:6px }
+  .private-lab .mast .brand { font-size:1.16rem }
+  .practice-tools { gap:12px; font-size:.85rem }
+  #practice-help { gap:.25em; padding-inline:.6rem }
+  .lab { width:min(92%,490px); padding-block:6px 24px; min-height:0; grid-template-columns:minmax(0,1fr); gap:.55rem }
+  .playfield { width:min(100%,max(270px,52svh)); margin:auto }
+  .bar { min-height:38px; font-size:.86rem }
+  .bar .kicker,#round { font-size:.74rem }
+  #line.review { gap:1px; margin-block:1px }
+  #line.review button { font-size:.83rem; padding:.3em .48em }
+  #trail { margin:0 0 14px }
+  #call { font-size:.71rem }
+  .rail h1 { font-size:clamp(1.9rem,8vw,2.7rem); margin:6px 0 8px }
+  #ask { font-size:1rem; min-height:0 }
+  #moves { margin:14px 0 3px; gap:9px }
+  #moves>button { font-size:1rem; min-height:56px; padding:.5em .16em }
+  #prefs .comfort-grid { grid-template-columns:1fr }
+  #prefs details { margin-top:9px }
+  .under { gap:14px }
+}
+@media(max-width:475px) {
+  .private-lab .mast .wrap { padding-inline:4%; flex-wrap:nowrap }
+  .private-lab .mast .brand span,.practice-name { display:none }
+}
+@media(max-width:350px) {
+  .private-lab .mast .brand { font-size:1rem }
+  .practice-tools { gap:9px }
+  #practice-help { padding-inline:.42rem }
+  #practice-help svg { width:18px }
+  .bar { min-height:31px }
+  #trail { margin-bottom:8px }
+  .rail h1 { font-size:1.7rem }
+  #ask { font-size:.94rem }
+  .lab { gap:.25rem }
+  #moves { margin-top:8px }
+}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html data-field="1000" lang="en" data-palette="grove">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141123">
+<title>The Thousand · Stillpoint</title>
+<link rel="icon" href="./icon.svg">
+<script src="./js/first-paint.js"></script>
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./arena.css">
+<link rel="stylesheet" href="./field.css">
+<link rel="stylesheet" href="./payoff.css">
+<link rel="stylesheet" href="./thread.css">
+<link rel="stylesheet" href="./path.css">
+<link rel="stylesheet" href="./grove.css">
+<link rel="stylesheet" href="./dojo.css">
+<link rel="stylesheet" href="./blitz.css">
+<script type="importmap">{"imports":{"chess.js":"./vendor/chess.js"}}</script>
+</head>
+<body class="edition solo">
+<header class="mast outside"><div class="wrap">
+<button class="brand" id="home" aria-label="Stillpoint home">Stillpoint</button>
+<nav id="tabs" aria-label="Stillpoint">
+<button id="tab-lobby">Arena</button><button id="tab-blitz">Blitz</button><button id="tab-dojo">Dojo</button><button id="tab-bracket">Bracket</button><button id="tab-fan">Counterplay</button><button id="tab-seat" hidden>My board</button>
+</nav>
+<div class="gear">
+<button id="sidus" aria-haspopup="dialog" aria-label="Sīdus guide">
+<svg class="pixy" viewBox="0 0 60 48" aria-hidden="true">
+<defs>
+<radialGradient id="ruby" cx=".35" cy=".2" r=".8"><stop stop-color="#fff1c1"/><stop offset=".29" stop-color="#ff978f"/><stop offset=".77" stop-color="#fc2665"/><stop offset="1" stop-color="#a40856"/></radialGradient>
+<linearGradient id="opalescent" x2=".75" y2="1"><stop stop-color="#ffdf9f"/><stop offset=".4" stop-color="#ffd7ee"/><stop offset="1" stop-color="#ac74fb" stop-opacity=".32"/></linearGradient>
+<g id="wing" fill="url(#opalescent)" stroke="#fff0ce" stroke-width="1"><path d="M27 26Q25 10 4 6Q4 22 27 26Z"/><path d="M26 27Q14 24 10 38Q21 39 26 27Z"/></g></defs>
+<use href="#wing"/><use href="#wing" transform="translate(60) scale(-1 1)"/>
+<circle cx="30" cy="27" r="8" fill="url(#ruby)" stroke="#ffddbc"/>
+<path fill="#ffe7a7" d="M30 0Q30 9 37 10Q30 11 30 18Q29 11 23 10Q29 9 30 0Z"/>
+</svg>
+<span><span>Sīdus </span>guide</span></button>
+<button id="settings" aria-label="Settings" title="Colours and comfort"></button>
+</div></div></header>
+<main class="wrap">
+<button id="return-seat" hidden class="primary">Your next game is ready · Check in</button>
+<div id="lobby">
+<section class="bill" aria-labelledby="name">
+<div class="hero-copy">
+<div class="eyebrow"><span></span> 1v1 Chess Royale <span></span></div>
+<h1 id="name"><em>The</em> Thousand</h1>
+<p class="promise">Two hearts. One last board standing.</p>
+<div class="specs" id="specs"></div>
+<div class="actions"><button id="enter" class="primary" disabled>Opening…</button><button id="watch">Watch replay</button></div>
+</div>
+<button id="spark" title="Open the Sīdus guide" aria-label="Ask Pixy for a guide" aria-haspopup="dialog"></button>
+</section>
+<section class="leisure" aria-labelledby="clockless">
+<div class="shelf"><h2 id="clockless">Off the clock</h2><i></i><span>Solo <b>·</b> Local play</span></div>
+<div class="doors">
+<button id="thread-cue" class="door thread"><strong>Red Thread</strong><small>Follow a survivor</small></button>
+<button id="vote-cue" class="door vote"><strong>Counterplay</strong><small>Break the tie</small></button>
+<a href="./Counterplay.html" class="door practice"><strong>Practice</strong><small>Five quiet puzzles</small></a>
+</div></section>
+<div class="lobbygrid">
+<section id="roster">
+<div class="titleline"><h2>Featured rivals</h2><span id="seats"></span></div>
+<div id="players"></div>
+<p class="fine" id="about"></p>
+<button id="feature" class="plain">Watch Nova’s eight-seat comeback →</button>
+</section>
+<section id="puzzle"></section>
+</div>
+</div>
+<div id="blitz" hidden></div>
+<div id="dojo" hidden></div>
+<div id="replay" hidden></div>
+<div id="run" hidden></div>
+<div id="tourney" hidden><div id="heading"></div><div id="bracket"></div><details><summary>Survival ring</summary><div id="ring"></div><p id="roll" class="roll"></p></details></div>
+<div id="fan" hidden>
+<p class="kicker">Counterplay · Local vote</p><h1>You break the tie.</h1>
+<p>Twelve simulated viewers. Six on each side. Your move.</p>
+<div id="producer" class="row"></div><section id="stage" class="panel" hidden aria-label="Shared position"></section>
+</div>
+<section id="play" hidden>
+<div id="gamebar"><div id="gameinfo"></div><div class="row"><button id="skip">Skip wait</button><button id="again">New event</button></div></div>
+<div id="seat"></div></section>
+<footer class="outside"><span>Stillpoint &nbsp; ✦ &nbsp; BEN.MD</span><div class="row"><button id="help">Sīdus guide</button><button id="rules">House rules</button><button id="credits">Credits &amp; licences</button></div></footer>
+</main>
+<noscript>Open in a browser with JavaScript enabled to play.</noscript>
+<script type="module" src="./js/demo.js"></script>
+</body></html>

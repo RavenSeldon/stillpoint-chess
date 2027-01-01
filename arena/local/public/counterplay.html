@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-palette="grove">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Counterplay · Stillpoint Arena</title><link rel="icon" href="./icon.svg">
+<script src="./js/first-paint.js"></script>
+<link rel="stylesheet" href="./app.css"><link rel="stylesheet" href="./arena.css"><link rel="stylesheet" href="./counterplay.css">
+<link rel="stylesheet" href="./grove.css">
+<script type="importmap">{"imports":{"chess.js":"./vendor/chess.js"}}</script>
+</head>
+<body class="edition private-lab">
+<header class="mast"><div class="wrap">
+  <a href="./Stillpoint-Thousand.html" class="brand" aria-label="Stillpoint Arena lobby">Stillpoint <span>Arena</span></a>
+  <div class="practice-tools">
+    <a href="./Stillpoint-Thousand.html" id="lobby">Lobby</a>
+    <button type="button" id="practice-help" aria-haspopup="dialog" aria-controls="practice-guide" aria-label="Sīdus guide">
+      <svg viewBox="0 0 32 32" aria-hidden="true" width="24" height="24">
+        <path fill="currentColor" d="M15 1Q16 14 28 16Q16 18 15 31Q14 18 2 16Q14 14 15 1M25 1Q25 6 30 7Q25 8 25 13Q25 8 20 7Q25 6 25 1"/>
+        <circle cx="15" cy="16" r="2.8" fill="var(--bg)"/>
+      </svg>
+      <span><span class="practice-name">Sīdus </span>Guide</span>
+    </button>
+  </div>
+</div></header>
+<main class="lab">
+  <div class="playfield">
+    <div class="bar"><div class="kicker">Counterplay</div><div id="round"></div></div>
+    <div id="board"></div>
+    <div class="bar"><span id="seat"></span><span id="line" role="group" aria-label="Moves, use the arrow keys to review"></span></div>
+  </div>
+  <section class="rail" aria-labelledby="title">
+    <div class="practice-night" aria-hidden="true"><span>Private<br>practice</span></div>
+    <div id="trail" role="img" aria-label="Your run"></div>
+    <div id="call" class="kicker"></div>
+    <h1 id="title" tabindex="-1"></h1>
+    <p id="ask" role="status"></p>
+    <div id="moves"></div>
+    <div class="under"><button id="option"></button><button id="hint">Hint</button><button id="skip">Skip</button></div>
+    <p id="feedback" aria-live="polite"></p>
+    <div id="prefs"></div>
+  </section>
+</main>
+<dialog class="practice-guide" id="practice-guide" aria-labelledby="practice-heading">
+  <div class="practice-night" aria-hidden="true"><span>Sīdus<br>Guide</span></div>
+  <form method="dialog">
+    <button class="guide-close" aria-label="Close guide" autofocus>×</button>
+    <p class="kicker">Private practice · On this device</p>
+    <h2 id="practice-heading">Where can the king go?</h2>
+    <p id="practice-next"></p>
+    <details>
+      <summary>How do I make a move?</summary>
+      <p>Look below the board for your colour. Choose a move button, or tap a piece and then its destination. You can drag it, too.</p>
+      <p>With a keyboard, tab to the board. Use the arrow keys to find a piece and Enter to pick it up. Move to its square with the arrows and press Enter again. Escape cancels your selection.</p>
+      <p><b>Qg8</b> means “queen to g8”. The letter names a column and the number names a row. A <b>+</b> signals check. A <b>#</b> means checkmate.</p>
+    </details>
+    <details>
+      <summary>What if the king escapes?</summary>
+      <p>Choose <b>Show reply</b> to watch the defence. Tap any move below the board to see it again. <b>Try again</b> lets you play the position yourself. <b>See the line</b> walks you through the solution.</p>
+      <p>For mate in two, you get two moves with one reply in between. <b>Retry finish</b> brings you straight back to that second move.</p>
+    </details>
+    <details>
+      <summary>Can I play at my own pace?</summary>
+      <p>Yes. Take as long as you like on each of the five positions. <b>Hint</b> gives a clue. <b>Skip</b> moves on. Your results stay in this tab and clear when you reload.</p>
+      <p>After the fifth position, <b>Race yourself</b> starts a timed run on the board. Replies happen automatically. One missed finish ends the run. The clock keeps going while you read this guide. <b>End timed run</b> starts fresh, untimed.</p>
+    </details>
+    <button class="primary">Back to the board</button>
+  </form>
+</dialog>
+<script type="module" src="./js/counterplay.js"></script>
+</body></html>

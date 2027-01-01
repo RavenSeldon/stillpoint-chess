@@ -1,0 +1,77 @@
+/* A second print from the same plate as the cover. */
+.sh-plate{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,33%);align-items:center;gap:4%;border-radius:16px;background:var(--plate);color:#faf9f5;padding:clamp(22px,3.5vw,54px);margin:1rem 0}
+.sh-plate::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--plate) 5%,transparent 70%,var(--plate)),var(--art) center / cover no-repeat;opacity:.48}
+.sh-kicker,.sh-note,.sh-route strong{font:700 .79rem/1.4 var(--mono);color:var(--plate-eyebrow);letter-spacing:.075em;text-transform:uppercase}
+.sh-copy{text-shadow:0 1px 10px #000}
+.sh-plate h2{color:#faf9f5;font:400 clamp(3.3rem,7.3vw,7.2rem)/1.12 var(--display);letter-spacing:-.045em;margin:.14em 0 .19em}
+:root:is([data-palette=redlight],[data-palette=washi]):not([data-type=mono],[data-type=plain]) .sh-plate h2{text-transform:uppercase;letter-spacing:-.015em}
+.sh-plate em{font-style:normal;color:var(--plate-go)}
+.sh-count{font:500 clamp(1rem,1.55vw,1.44rem)/1.4 var(--ui)}
+.sh-route{margin-top:1.5rem;font:500 1rem/1.4 var(--ui)}
+.sh-legs{display:flex;align-items:center;width:fit-content;max-width:100%;gap:0;margin:.5em 0;font:700 .88rem/1.4 var(--mono)}
+.sh-legs span{text-shadow:none;border:1px solid var(--plate-go);padding:.38em .7em;background:var(--plate)}
+.sh-legs::before{content:"";height:2px;width:clamp(14px,2.5vw,52px);flex:none;background:var(--plate-go);order:1}
+.sh-legs span:last-child{order:2;color:var(--plate-on);background:var(--plate-go)}
+.sh-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px}
+.sh-grid>*{display:grid;place-items:center;border-radius:5px;min-height:42px;border:1px solid #faf9f552;font:700 1.05rem var(--mono);color:#faf9f5;background:color-mix(in srgb,var(--plate) 86%,transparent);padding:0;animation:thread-land .4s var(--delay) both}
+.sh-grid button:hover,.sh-grid button:focus-visible{border-color:white;outline:2px solid white}
+.sh-grid .sh-chosen,.sh-grid button.sh-chosen[aria-pressed=true]:not(.sq):not(.portrait){background:var(--plate-go);color:var(--plate-on);border-color:var(--plate-go)}
+.sh-grid .sh-carry{outline:3px dashed var(--plate-go);outline-offset:1px}
+.sh-note{text-align:center;margin-top:1rem;letter-spacing:0;text-transform:none;font-weight:400}
+@keyframes thread-land{from{opacity:.2;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.sh-ballot{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem 1.25rem;padding:0 .3rem 1.2rem;font:500 .96rem/1.45 var(--ui)}
+.sh-ballot>div:first-child{flex:1 1 260px}
+.sh-ballot small{display:block;color:var(--muted);font-size:.86rem}
+.sh-ballot strong{color:var(--accent)}
+.sh-ballot [role=status]:empty{display:none}
+.sh-ballot[hidden]{display:none}
+@media(max-width:750px){
+ .sh-plate{grid-template-columns:1fr;gap:1.25rem;padding:1.25rem}
+ .sh-plate h2{font-size:clamp(2.5rem,13vw,4.8rem)}
+ .sh-legs{font-size:.75rem}
+ .sh-legs span{padding-inline:.42em}
+ .sh-grid{gap:4px}
+ .sh-grid>*{font-size:.87rem;min-height:38px}
+ .sh-right{width:100%;max-width:430px;justify-self:center}
+}
+.air .sh-plate{height:818px;padding:70px;grid-template-columns:1fr 650px;gap:3%;margin:0}
+.air .sh-plate h2{font-size:150px}
+.air .sh-grid{gap:14px}
+.air .sh-grid>*{min-height:101px;font-size:54px}
+.air .sh-note,.air .sh-route strong,.air .sh-kicker{font-size:30px}
+.air .sh-note{margin-top:36px}
+.air .sh-route{margin-top:68px;font-size:36px}
+.air .sh-legs{font-size:29px}
+.air .sh-count{font-size:41px}
+
+.air .sh-grid[data-wide]>*{font-size:39px}
+@media(max-width:425px){.sh-grid[data-wide]>*{font-size:.76rem}}
+.air .hf-preview .hf-focus{margin-top:22px;padding-top:16px}
+.air .hf-preview .hf-next{margin-top:22px;padding-top:15px}
+.air .hf-preview .hf-focus strong{font-size:54px}
+.sh-room-pick{padding:.32rem .65rem;font-size:.9rem}
+
+/* At 256 seats all 64 eligible winners must fit in the 818px OBS plate.
+   The interactive grid gets fewer columns to keep real tap targets. */
+.air .sh-grid[data-dense]{gap:9px}
+.air .sh-grid[data-dense]>*{min-height:64px;font-size:31px}
+.air .sh-right:has([data-dense]) .sh-note{margin-top:18px;font-size:24px}
+body:not(.air) .sh-grid[data-wide]{grid-template-columns:repeat(auto-fit,minmax(min(46px,100%),1fr))}
+body:not(.air) .sh-grid[data-wide]>*{min-height:44px}
+
+/* A compact result index, with a direct route to each hundred in the room. */
+.sh-bands>strong{display:block;font:700 .89rem/1.35 var(--mono);margin:0 0 12px}
+.sh-bands>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sh-bands button{display:flex;gap:5px;align-items:center;justify-content:space-between;background:var(--plate);color:#faf9f5;border:1px solid #faf9f55c;padding:6px;font:500 .8rem var(--mono)}
+.sh-bands button b{color:var(--plate-on);background:var(--plate-go);padding:3px 5px;border-radius:3px}
+.sh-bands button:hover:not(:disabled){border-color:var(--plate-go)}
+.sh-bands button i{display:none}
+.air .sh-bands>strong{font-size:31px}
+.air .sh-bands>div{display:block}
+.air .sh-bands>div>div{display:grid;align-items:center;grid-template-columns:6em 1fr 2em;gap:16px;padding-block:10px;border-top:1px solid #faf9f540;font:700 28px/1.2 var(--mono)}
+.air .sh-bands i{background:linear-gradient(to right,var(--plate-go) var(--share),#ffffff24 var(--share));height:16px;border-radius:3px}
+.air .sh-bands b{text-align:right}
+.air .sh-bands+.sh-note{font-size:22px;margin-top:18px}
+.air .sh-plate:has(.sh-bands) .sh-legs{font-size:26px}
+@media(max-width:365px){.sh-bands button{font-size:.72rem;padding-inline:4px}}
+@media(max-width:440px){:root[data-large=true] .sh-bands>div{grid-template-columns:1fr}}
