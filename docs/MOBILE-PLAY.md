@@ -2,10 +2,11 @@
 
 ## Try it on the board
 
-Choose **Play** and leave the strength at **Club**. Tap the pawn on e2, then e4. The move should land immediately. You can select your next piece as soon as the reply lands. The little move explanations still appear when beginner guidance is on.
+Choose **Play** and leave the strength at **Club**. Tap the pawn on e2, then e4. The pawn should start gliding immediately and ease into place. You can select your next piece as soon as the reply begins. The little move explanations still appear when beginner guidance is on.
 
 - **道 → Chess pieces** compares Pixy with Classic. Keep a pawn selected, switch sets and finish the move. The legal targets should stay in place.
-- **道 → Reduce motion** stops slides. The device's reduced-motion setting does the same. The normal slide takes roughly 102–158 ms based on travel distance. Castling shows the king and rook together.
+- **道 → Reduce motion** stops slides. The device's reduced-motion setting does the same. Practice moves glide for 280–420 ms depending on distance. Master Games keeps its quicker 102–158 ms slides. Castling shows the king and rook together.
+- In untimed play, Stockfish starts thinking as soon as you move. If the reply is ready early, your piece has a moment to settle before the reply appears. Timed play adds no delay to the clock or the reply.
 - **Play → Your table → Live coach** controls the extra searches after a reply. Touch-first devices default to off. An existing game keeps its saved choice. You can use **Analyze this game** after the game instead.
 - A move lost to an accidental tap is reversible with **Takeback** in untimed play.
 

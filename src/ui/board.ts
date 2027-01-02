@@ -4,7 +4,16 @@ import { pieceImage } from "./pieces.js";
 
 // Play can replace its entire board mount when flipping. Keep each named board's
 // last position on its stable app shell. Independent embeds use their own root.
-const lastPositions = new WeakMap<HTMLElement, Map<string, string>>();
+type Path = { to: string; dx: number; dy: number; lift?: boolean };
+type Glide = {
+  after: string;
+  orientation: Color;
+  blind: BlindTier | undefined;
+  paths: Path[];
+  duration: number;
+  start: number;
+};
+const lastPositions = new WeakMap<HTMLElement, Map<string, { key: string; glide?: Glide }>>();
 
 export type BlindTier = "standard" | "ghost" | "discs" | "blindfold";
 const boardCopy = {
@@ -44,6 +53,7 @@ export type BoardOptions = {
   blind?: BlindTier;
   coords?: boolean;
   lastMove?: string;
+  tempo?: "practice" | "master";
   arrow?: { uci: string; color: "green" | "red" } | null;
   path?: string[];
   target?: string;
@@ -53,6 +63,13 @@ export type BoardOptions = {
 };
 
 export class BoardView {
+  private settleAt = 0;
+
+  /** Untimed automatic replies can leave a beat after the glide. No input lock. */
+  get replyDelay() {
+    return Math.max(0, this.settleAt - performance.now());
+  }
+
   // The selected square followed by its visible destinations, in Tab order.
   private stops: HTMLButtonElement[] = [];
   private fromDrag: string | null = null;
@@ -390,8 +407,9 @@ export class BoardView {
   }
 
   private animateMove(grid: HTMLDivElement, game: Chess, orientation: Color, options: BoardOptions) {
+    this.settleAt = 0;
     const owner = this.root.id ? this.root.closest<HTMLElement>("#app") ?? this.root : this.root;
-    const slot = this.root.id;
+    const slot = this.root.id + ":" + (this.root.closest<HTMLElement>("[data-room]")?.dataset.room ?? "");
     let positions = lastPositions.get(owner);
     if (!positions) lastPositions.set(owner, positions = new Map());
     const { lastMove } = options;
@@ -399,15 +417,18 @@ export class BoardView {
       positions.delete(slot);
       return;
     }
-    const key = `${game.history.at(-1)?.after ?? game.fen()}|${lastMove}`;
-    if (positions.get(slot) === key) return;
-    positions.set(slot, key);
+    const ply = game.history.at(-1);
+    const after = ply?.after ?? game.fen();
+    const key = `${after}|${lastMove}`;
+    const previous = positions.get(slot);
+    positions.set(slot, { key });
+    if (previous?.key === key) return;
     if (options.blind === "blindfold" || !grid.isConnected || document.hidden ||
         document.body.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
         typeof grid.animate !== "function") return;
 
     const direction = orientation === "w" ? 1 : -1;
-    const path = (from: string, to: string) => {
+    const path = (from: string, to: string): Path => {
       const a = idx(from), b = idx(to);
       return { to, dx: direction * (a % 8 - b % 8), dy: direction * (Math.floor(b / 8) - Math.floor(a / 8)) };
     };
@@ -416,24 +437,45 @@ export class BoardView {
     const paths = [move];
     if (game.board[idx(destination)]?.type === "k" && /^e([18])[cg]\1$/.test(lastMove)) {
       const short = destination[0] === "g", rank = destination[1];
+      move.lift = true;
       paths.push(path((short ? "h" : "a") + rank, (short ? "f" : "d") + rank));
     }
 
+    const master = options.tempo === "master";
+    const distance = Math.hypot(move.dx, move.dy);
+    const duration = master
+      ? Math.min(158, Math.round(76 + 26 * Math.sqrt(distance)))
+      : Math.min(420, Math.round(250 + 30 * distance));
+    const easing = master ? "cubic-bezier(.2, .55, .3, 1)" : "cubic-bezier(.32, .08, .26, 1)";
+    const requested = performance.now();
+    const glide: Glide = { after, orientation, blind: options.blind, paths, duration, start: requested };
+    if (!master) {
+      this.settleAt = requested + duration + 60;
+      positions.set(slot, { key, glide });
+    }
+
+    // A fast reply can replace the grid before the preceding move lands.
+    // Continue only surviving pieces from the immediately preceding position.
+    const prior = previous?.glide;
+    const continuing = !master && prior && prior.after === ply?.before &&
+      prior.orientation === orientation && prior.blind === options.blind &&
+      requested - prior.start < prior.duration ? prior : undefined;
+    const survivors = continuing?.paths.filter(p =>
+      game.board[idx(p.to)] && !paths.some(next => next.to === p.to));
+
     // Only one layout read, even for castling. The browser interpolates the
     // transforms, while squares and keyboard targets stay at the new position.
-    const duration = Math.min(158, Math.round(76 + 26 * Math.sqrt(Math.hypot(move.dx, move.dy))));
-    const requested = performance.now();
     requestAnimationFrame(() => {
       if (!grid.isConnected || document.hidden || performance.now() - requested > duration) return;
       const { width, height } = grid.getBoundingClientRect();
       if (!width || !height) return;
-      for (const { to, dx, dy } of paths) {
+      glide.start = performance.now();
+      const slidePiece = ({ to, dx, dy, lift: king }: Path, ms: number, elapsed = 0) => {
         const piece = grid.querySelector<HTMLElement>(`[data-square="${to}"] .piece`);
-        if (!piece?.animate || (!dx && !dy)) continue;
+        if (!piece?.animate || (!dx && !dy)) return;
         const square = piece.parentElement!;
         // Keep the moving piece above hovered squares. When castling, the
         // king lifts slightly into the board as the rook slips underneath.
-        const king = paths.length === 2 && to === destination;
         const x = dx * width / 8, y = dy * height / 8;
         const frames = [{ transform: `translate(${x}px, ${y}px)` }];
         if (king) {
@@ -441,11 +483,17 @@ export class BoardView {
           frames.push({ transform: `translate(${x / 2}px, ${lift}px) scale(1.05)` });
         }
         frames.push({ transform: "translate(0, 0)" });
-        const slide = piece.animate(frames, { duration, easing: "cubic-bezier(.2, .55, .3, 1)" });
+        const slide = piece.animate(frames, { duration: ms, easing, delay: -elapsed });
         square.classList.add("travelling");
         if (king) square.classList.add("travelling-king");
         slide.onfinish = slide.oncancel = () => square.classList.remove("travelling", "travelling-king");
+      };
+      if (continuing && survivors) {
+        const elapsed = glide.start - continuing.start;
+        if (elapsed < continuing.duration)
+          for (const p of survivors) slidePiece(p, continuing.duration, elapsed);
       }
+      for (const p of paths) slidePiece(p, duration);
     });
   }
 }

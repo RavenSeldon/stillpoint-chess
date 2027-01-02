@@ -1751,8 +1751,13 @@ export class App {
       rev = ++this.revision;
     this.thinking = true;
     this.refreshPlayPosition();
+    const movingBoard = this.board;
     try {
       const move = await this.engine.getBestMove(fen, this.depth);
+      // Search immediately. Only untimed practice waits for the player's
+      // glide to finish, and only for the part the search did not cover.
+      const delay = this.selectedTime === "zen" && movingBoard === this.board ? movingBoard?.replyDelay : 0;
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
       if (rev !== this.revision || !move || this.game !== game || game.fen() !== fen) return null;
       const rec = game.move(move);
       this.expose(game.fen(), this.playMode === "endgame" ? `endgame:${this.endgameId}` : "play:local", "game");
@@ -2048,10 +2053,9 @@ export class App {
     }
     document.querySelectorAll("[data-replay]").forEach((node) =>
       node.addEventListener("click", () => {
-        const count = Number((node as HTMLElement).dataset.replay),
-          fen = this.game.history[count - 1].after;
-        const display = new Chess(fen);
-        this.boardRender(display, false);
+        const count = Number((node as HTMLElement).dataset.replay);
+        const move = this.game.history[count - 1];
+        this.boardRender(new Chess(move.after), false, { lastMove: move.uci });
         this.markDisplayedPly(count);
         this.announce(`Showing move ${count} from the game record`);
       }),
@@ -2254,7 +2258,7 @@ export class App {
       if (this.openingIndex >= line.moves.length) this.completeOpening();
       this.render();
       this.autoplayOpening();
-    }, 250);
+    }, Math.max(250, this.board?.replyDelay ?? 0));
   }
   private completeOpening() {
     if (this.openingRecorded) return;
@@ -3246,7 +3250,7 @@ export class App {
       $("master-continue")?.focus({ preventScroll: true });
     };
     this.boardRender(displayed, !!active, {
-      blind: "standard", lastMove: previous?.uci, onMove: answer,
+      blind: "standard", lastMove: previous?.uci, onMove: answer, tempo: "master",
     });
     this.bind("master-reveal", () => answer());
     $("master-guess-form")?.addEventListener("submit", event => {
