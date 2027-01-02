@@ -50,14 +50,24 @@ export type BoardOptions = {
 };
 
 export class BoardView {
-  private selected: string | null = null;
+  // The selected square followed by its visible destinations, in Tab order.
+  private stops: HTMLButtonElement[] = [];
   private fromDrag: string | null = null;
   private pendingPromotion: { from: string; to: string; moves: { uci: string; san: string }[] } | null = null;
 
   constructor(private root: HTMLElement) {}
 
   clearSelection() {
-    this.selected = null;
+    const [origin, ...targets] = this.stops;
+    if (origin) {
+      origin.classList.remove("selected");
+      origin.setAttribute("aria-pressed", "false");
+      for (const target of targets) {
+        target.classList.remove("legal-target", "capture-target");
+        target.removeAttribute("aria-description");
+      }
+      this.stops = [];
+    }
     this.fromDrag = null;
     this.pendingPromotion = null;
   }
@@ -65,6 +75,8 @@ export class BoardView {
   render(game: Chess, options: BoardOptions = {}) {
     const active = this.root.ownerDocument.activeElement as HTMLElement | null;
     const focusedSquare = this.root.contains(active) ? active?.dataset.square : undefined;
+    const selected = this.stops[0]?.dataset.square;
+    this.stops = [];
     this.root.replaceChildren();
     const orientation = options.orientation || "w";
     const grid = document.createElement("div");
@@ -81,15 +93,47 @@ export class BoardView {
     grid.setAttribute("aria-description", playable ? boardKeys(language, options.blind)
       : options.onSquare ? `${copy.move} ${copy.select}` : copy.move);
     const legal = playable ? game.moves() : [];
-    const targets = this.selected && showMoves
-      ? legal.filter(move => move.uci.startsWith(this.selected!))
-      : [];
     const squares: string[] = [];
     for (let row = 0; row < 8; row++)
       for (let column = 0; column < 8; column++)
         squares.push(coord((orientation === "w" ? 7 - row : row) * 8 + (orientation === "w" ? column : 7 - column)));
 
     const buttons: HTMLButtonElement[] = [];
+    // A tap changes only the selection. Keep the position's legal moves, DOM,
+    // decoded images and any in-flight move animation until the next render.
+    const select = (origin: HTMLButtonElement) => {
+      this.stops = [origin];
+      origin.classList.add("selected");
+      origin.setAttribute("aria-pressed", "true");
+      if (!showMoves) return;
+      const from = origin.dataset.square!;
+      const targets = new Map<string, boolean>();
+      for (const { uci, san } of legal) {
+        // En passant captures on an empty square. Promotions share one stop.
+        if (uci.startsWith(from)) targets.set(uci.slice(2, 4), san.includes("x"));
+      }
+      for (const target of buttons) {
+        const capture = targets.get(target.dataset.square!);
+        if (capture === undefined) continue;
+        this.stops.push(target);
+        target.classList.add("legal-target");
+        if (capture) target.classList.add("capture-target");
+        target.setAttribute("aria-description", capture ? copy.capture : copy.target);
+      }
+    };
+    const tryMove = (from: string, to: string) => {
+      const route = from + to;
+      const matches = legal.filter(move => move.uci.slice(0, 4) === route);
+      if (!matches.length) return false;
+      this.clearSelection();
+      if (matches.length > 1) {
+        this.pendingPromotion = { from, to, moves: matches };
+        this.renderPromotionChooser(grid, game, options);
+      } else {
+        options.onMove!(matches[0].uci);
+      }
+      return true;
+    };
     for (const square of squares) {
       const index = idx(square);
       const piece = game.board[index];
@@ -100,20 +144,11 @@ export class BoardView {
       if (options.target === square) button.classList.add("target");
       if (options.path?.includes(square)) button.classList.add("path-square");
       if (options.highlights?.includes(square)) button.classList.add("hint-highlight");
-      if (this.selected === square) button.classList.add("selected");
-      const target = targets.find(move => move.uci.slice(2, 4) === square);
-      if (target) {
-        // En passant is a capture even though the destination is empty.
-        const capture = target.san.includes("x");
-        button.classList.add("legal-target");
-        if (capture) button.classList.add("capture-target");
-        button.setAttribute("aria-description", capture ? copy.capture : copy.target);
-      }
       if (!blind && options.lastMove && (options.lastMove.slice(0, 2) === square || options.lastMove.slice(2, 4) === square))
         button.classList.add("recent");
       button.dataset.square = square;
       button.title = square;
-      if (playable) button.setAttribute("aria-pressed", String(this.selected === square));
+      if (playable) button.setAttribute("aria-pressed", "false");
       button.tabIndex = -1;
       const pieceName = piece
         ? discs ? copy.occupied : (piece.color === "w" ? "White " : "Black ") +
@@ -161,28 +196,15 @@ export class BoardView {
           return;
         }
         if (!options.interactive || !options.onMove) return;
-        const from = this.selected;
-        if (from) {
-          this.selected = null;
-          if (from !== square) {
-            const matches = legal.filter(
-              (move) => move.uci.slice(0, 2) === from && move.uci.slice(2, 4) === square,
-            );
-            if (matches.length > 1) {
-              this.pendingPromotion = { from, to: square, moves: matches };
-              this.render(game, options);
-              return;
-            }
-            if (matches.length) {
-              options.onMove(matches[0].uci);
-              return;
-            }
-          }
-        }
+        const from = this.stops[0]?.dataset.square;
+        if (from && tryMove(from, square)) return;
+        this.clearSelection();
         // Blindfold accepts any starting square, including empty squares, so
         // probing the board cannot identify pieces by their selectability.
-        if (selectable && (showMoves ? from !== square : !from)) this.selected = square;
-        this.render(game, options);
+        if (selectable && (showMoves ? from !== square : !from)) {
+          select(button);
+          setCursor(button);
+        }
       };
       if (playable && selectable) {
         button.draggable = true;
@@ -190,29 +212,24 @@ export class BoardView {
           this.fromDrag = square;
           event.dataTransfer?.setData("text/plain", square);
         };
+        button.ondragend = () => { this.fromDrag = null; };
       }
       button.ondragover = (event) => event.preventDefault();
       button.ondrop = (event) => {
         event.preventDefault();
         const from = this.fromDrag || event.dataTransfer?.getData("text/plain");
         this.fromDrag = null;
-        if (!from || !options.onMove) return;
-        const moves = legal.filter((move) => move.uci.slice(0, 2) === from && move.uci.slice(2, 4) === square);
-        if (moves.length > 1) {
-          this.pendingPromotion = { from, to: square, moves };
-          this.render(game, options);
-          return;
-        }
-        if (moves.length) options.onMove(moves[0].uci);
+        if (from && playable) tryMove(from, square);
       };
       buttons.push(button);
       grid.append(button);
     }
     this.root.append(grid);
-    this.wireKeys(grid, buttons, focusedSquare, game, options);
+    if (selected && playable) select(buttons.find(button => button.dataset.square === selected)!);
+    const setCursor = this.wireKeys(grid, buttons, focusedSquare, options);
     this.animateMove(grid, game.fen(), blind ? undefined : options.lastMove);
     if (this.pendingPromotion && options.interactive && options.onMove)
-      this.renderPromotionChooser(game, options);
+      this.renderPromotionChooser(grid, game, options);
 
     if (!blind && options.arrow && /^[a-h][1-8][a-h][1-8]/.test(options.arrow.uci)) {
       const from = idx(options.arrow.uci.slice(0, 2));
@@ -258,22 +275,24 @@ export class BoardView {
 
   /** One Tab stop for the board. DOM order already accounts for orientation. */
   private wireKeys(grid: HTMLElement, buttons: HTMLButtonElement[], focused: string | undefined,
-    game: Chess, options: BoardOptions) {
+    options: BoardOptions) {
     grid.inert = !!this.pendingPromotion;
-    const start = focused ?? this.selected ?? options.entrySquare;
+    const start = focused ?? this.stops[0]?.dataset.square ?? options.entrySquare;
     let cursor = buttons.find(b => b.dataset.square === start) ?? buttons[0];
     cursor.tabIndex = 0;
-    grid.addEventListener("focusin", event => {
+    const setCursor = (button: HTMLButtonElement) => {
+      if (cursor === button) return;
       cursor.tabIndex = -1;
-      cursor = event.target as HTMLButtonElement;
+      cursor = button;
       cursor.tabIndex = 0;
-    });
+    };
+    grid.addEventListener("focusin", event => setCursor(event.target as HTMLButtonElement));
     if (focused && !grid.inert) cursor.focus({ preventScroll: true });
 
-    const origin = buttons.find(b => b.dataset.square === this.selected);
-    const stops = origin ? [origin, ...buttons.filter(b => b.classList.contains("legal-target"))] : [];
     grid.onkeydown = event => {
       if (event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      const stops = this.stops;
+      const origin = stops[0];
       if (event.key === "Tab") {
         // Stop at each legal destination once. At the ends native Tab leaves
         // the board, with no positive tabindex values to reorder the page.
@@ -289,8 +308,7 @@ export class BoardView {
       if (event.key === "Escape" && origin) {
         event.preventDefault();
         this.clearSelection();
-        this.render(game, options);
-        this.focusSquare(origin.dataset.square!);
+        origin.focus();
         return;
       }
       const i = buttons.indexOf(cursor);
@@ -305,6 +323,7 @@ export class BoardView {
       event.preventDefault();
       buttons[next]?.focus();
     };
+    return setCursor;
   }
 
   private focusSquare(square: string) {
@@ -314,8 +333,9 @@ export class BoardView {
   }
 
   /** Underpromotion is real chess: always ask, never silently default to a queen. */
-  private renderPromotionChooser(game: Chess, options: BoardOptions) {
+  private renderPromotionChooser(grid: HTMLElement, game: Chess, options: BoardOptions) {
     const pending = this.pendingPromotion!;
+    grid.inert = true;
     const names: Record<string, string> = { q: "queen", r: "rook", b: "bishop", n: "knight" };
     const overlay = document.createElement("div");
     overlay.className = "promotion-overlay";
@@ -328,17 +348,18 @@ export class BoardView {
     const row = document.createElement("div");
     row.className = "promotion-choices";
     const finish = (uci: string | null) => {
+      const owner = overlay.ownerDocument;
+      const hadFocus = overlay.contains(owner.activeElement);
       this.pendingPromotion = null;
+      overlay.remove();
+      grid.inert = false;
       if (!uci) {
-        this.render(game, options);
         this.focusSquare(pending.from);
         return;
       }
-      const owner = overlay.ownerDocument;
-      const hadFocus = overlay.contains(owner.activeElement);
       options.onMove!(uci);
       // Recover lost keyboard focus without overriding a study's next action.
-      if (hadFocus && !overlay.isConnected && owner.activeElement === owner.body)
+      if (hadFocus && owner.activeElement === owner.body)
         this.focusSquare(pending.to);
     };
     for (const piece of ["q", "r", "b", "n"]) {

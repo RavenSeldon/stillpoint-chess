@@ -104,7 +104,7 @@ export function calculationStart(c:Calculation){const g=new Chess();const line=o
 export type TransferPuzzle={id:string;pattern:TacticPattern;fen:string;best:string;title:string;lesson:string;transferEligible?:boolean};
 /**
  * Transfer tests: the same verified tactical idea in a previously unseen
- * position. Every declared pattern is re-verified from the rules at startup;
+ * position. Every declared pattern is verified from the rules when packaging the app;
  * a position whose claim cannot be verified fails validation loudly.
  */
 export const transferPuzzles:TransferPuzzle[]=[

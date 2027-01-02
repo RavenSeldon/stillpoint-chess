@@ -477,9 +477,15 @@ test("an opening and a lesson share one session without unrelated free practice 
 
 test("standalone skip demotes rather than bans the next suitable lesson", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  const scenes = await page.locator(".red-hero, .red-portal").evaluateAll(nodes => {
+    nodes.forEach(node => node.setAttribute("data-mounted", ""));
+    return nodes.length;
+  });
+  expect(scenes).toBe(4);
   await chooseToday(page, "tactics", "5");
   await page.locator("#today-skip").click();
   await expect(page.locator("#practice-notice")).toHaveText(practiceCopy.en.activitySkipped);
+  await expect(page.locator("[data-mounted]")).toHaveCount(4);
   let state = await readState(page);
   expect(state.practiceSkips[0]?.ref).toBe("lesson:ad-demo");
   expect(state.practiceSession).toBeUndefined();

@@ -27,7 +27,7 @@ import {
   type LearningAttempt,
   type Theme,
 } from "../core/storage/db.js";
-import { PRACTICE_RECOVERY_KEY, parsePracticeRecovery } from "../core/storage/recovery.js";
+import { PRACTICE_RECOVERY_KEY, practiceScore, restorePractice } from "../core/storage/recovery.js";
 import { freshSrs, due, scheduleReview, reviewKind as memoryReviewKind, DAY as SRS_DAY, type SRS } from "../core/srs/scheduler.js";
 import { openingSrsEntries } from "../core/srs/keys.js";
 import { buildLearningEvidence, buildLearningProfile } from "../core/learning/engine.js";
@@ -46,7 +46,6 @@ import {
   calculations,
   calculationStart,
   endgames,
-  validateContent,
   starterBlunders,
   transferPuzzles,
   type TransferPuzzle,
@@ -71,6 +70,16 @@ const esc = (s: unknown) =>
       ]!,
   );
 const $ = (id: string) => document.getElementById(id) as HTMLElement | null;
+const LIVE_COACH_KEY = "stillpoint.live-coach.v1";
+function liveCoachPreference() {
+  try {
+    const choice = localStorage.getItem(LIVE_COACH_KEY);
+    if (choice === "on" || choice === "off") return choice === "on";
+  } catch { /* Private browsing can block device preferences. */ }
+  // Keep the same opponent on touch-first devices. Defer the extra
+  // searches until requested. A recovered game keeps its own setting.
+  return !window.matchMedia("(pointer: coarse)").matches;
+}
 function btn(id: string, label: string, variant = "", disabled = false) {
   return `<button id="${id}" type="button" class="btn ${variant}" ${disabled ? "disabled" : ""}>${actionIcon(id)}${label}</button>`;
 }
@@ -157,7 +166,7 @@ export class App {
   } | null = null;
   private boardBlind: BlindTier = "standard";
   private peekUntil = 0;
-  private coach = true;
+  private coach = liveCoachPreference();
   private depth = 3;
   private reviews: ReviewEntry[] = [];
   private currentGameId: string | null = null;
@@ -249,7 +258,6 @@ export class App {
     });
   }
   async init() {
-    validateContent();
     await this.db.open();
     this.state = await this.db.read();
     rememberLanguage(this.state.settings.language);
@@ -314,6 +322,7 @@ export class App {
         // IndexedDB. That lifecycle ordering is not a learner storage failure.
         if (!this.pageClosing) this.save().catch(console.error);
       } else {
+        if (this.view === "openings") this.autoplayOpening();
         if (this.view === "visualize" && this.sprintStarted)
           this.beginGymTick();
         if (
@@ -330,7 +339,10 @@ export class App {
           this.engineMove();
       }
     });
-    window.addEventListener("pagehide", () => {
+    window.addEventListener("pagehide", (event) => {
+      // A frozen history entry resumes the same App, including its DB handle.
+      // visibilitychange pauses its timers and engine until the tab returns.
+      if (event.persisted) return;
       this.pageClosing = true;
       this.savePracticeRecovery();
       this.stopClock();
@@ -382,8 +394,17 @@ export class App {
     this.courseQueue = task.then(() => undefined, () => undefined);
     return task;
   }
+  private queuedSave: Promise<void> | null = null;
   private saveSoon() {
-    this.save().catch((e) => this.announce("Storage error: " + e.message));
+    // Coalesce only adjacent pending writes. A lesson/session transition
+    // changes the queue tail, and mutations during an active write need a new one.
+    if (this.queuedSave === this.courseQueue) return;
+    const task = this.courseQueue.then(() => {
+      if (this.queuedSave === tail) this.queuedSave = null;
+      return this.db.write(this.state);
+    });
+    const tail = task.catch((e) => this.announce("Storage error: " + e.message));
+    this.queuedSave = this.courseQueue = tail;
   }
   private recordLearning(
     area: LearningArea,
@@ -450,7 +471,7 @@ export class App {
       localStorage.setItem(PRACTICE_RECOVERY_KEY, JSON.stringify({
         version: 1,
         savedAt: Date.now(),
-        pgn: this.game.pgn(this.gameResult || undefined),
+        pgn: this.gameResult || this.gameSaved ? this.game.pgn(this.gameResult || undefined) : practiceScore(this.game),
         fen: this.game.fen(),
         player: this.player,
         orientation: this.orientation,
@@ -470,19 +491,20 @@ export class App {
   private restorePracticeRecovery() {
     try {
       const raw = localStorage.getItem(PRACTICE_RECOVERY_KEY);
-      const saved = parsePracticeRecovery(raw);
-      if (!saved) {
+      const restored = restorePractice(raw);
+      if (!restored) {
         if (raw) localStorage.removeItem(PRACTICE_RECOVERY_KEY);
         return false;
       }
       this.playMode = "play";
       this.playSnapshot = null;
-      this.game = new Chess().loadPgn(saved.pgn);
+      const saved = restored.snapshot;
+      this.game = restored.game;
       this.player = saved.player;
       this.orientation = saved.orientation;
       this.gameResult = saved.gameResult;
       this.gameSaved = saved.gameSaved;
-      const recoveredMemory = saved.gameSaved ? this.state.matchMemories.find((memory) => memory.pgn === this.game.pgn(this.gameResult || undefined) && memory.playerSide === this.player) : undefined;
+      const recoveredMemory = saved.gameSaved ? this.state.matchMemories.find((memory) => memory.pgn === saved.pgn && memory.playerSide === this.player) : undefined;
       this.currentGameId = recoveredMemory?.id || null;
       this.reviews = recoveredMemory?.reviews || [];
       this.rememberedReview = Boolean(recoveredMemory?.reviews.length);
@@ -809,9 +831,12 @@ export class App {
     if (restoreId) $(restoreId)?.focus();
     else if (restoreSquare) this.root.querySelector<HTMLElement>(`[data-square="${restoreSquare}"]`)?.focus();
     this.localizer.apply();
+    this.wirePickerLabels(this.root);
+  }
+  private wirePickerLabels(root: HTMLElement) {
     // A closed native picker clips long names. Let the localized value wrap
     // in the same grid cell. Only the select handles input, focus and speech.
-    this.root.querySelectorAll<HTMLSelectElement>(".field-row > select").forEach(select => {
+    root.querySelectorAll<HTMLSelectElement>(".field-row > select").forEach(select => {
       const value = document.createElement("span");
       value.className = "picker-value";
       value.setAttribute("aria-hidden", "true");
@@ -932,8 +957,7 @@ export class App {
     return generic;
   }
 
-  private todayHtml() {
-    const profile = buildLearningProfile(this.state);
+  private todayFocusHtml() {
     const copy = practiceCopy[this.state.settings.language];
     const session = this.state.practiceSession?.status === "active" ? this.state.practiceSession : null;
     const current = currentPracticeActivity(this.state);
@@ -942,7 +966,6 @@ export class App {
     const title = resumableBoard ? copy.returnBoard : next ? this.activityTitle(next) : copy.noActivity;
     const reason = resumableBoard ? copy.returnBoardReason : next ? copy.reasons[next.reasonCode] : copy.noActivityDetail;
     const action = resumableBoard || current?.status === "active" || next?.resume ? copy.resume : copy.begin;
-    const dueLines = openingSrsEntries(this.state.srs).filter(([, item]) => due(item)).length;
     const goal = session?.goal || this.todayGoal;
     const duration = session?.duration || this.todayDuration;
     const goals = (["adaptive", "tactics", "openings", "visualization", "calculation", "endgames", "study", "play"] as PracticeGoal[])
@@ -950,11 +973,29 @@ export class App {
     const durations = ([5, 15, 30, "open"] as PracticeDuration[])
       .map((id) => `<option value="${id}" ${id === duration ? "selected" : ""}>${esc(copy.durations[String(id)])}</option>`).join("");
     const progress = session && current ? practiceText(copy.progress, { current: session.currentIndex + 1, total: session.activities.length, duration: copy.durations[String(duration)] }) : "";
+    return `<span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label>${emblem("compass")}<select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label>${emblem("clock")}<select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}`;
+  }
+
+  private refreshPracticeControls() {
+    const panel = this.root.querySelector<HTMLElement>(".today-focus");
+    if (this.view !== "today" || !panel) return this.render();
+    const focusedId = panel.contains(document.activeElement) ? document.activeElement?.id : null;
+    panel.innerHTML = this.todayFocusHtml();
+    this.wireToday();
+    this.localizer.apply(panel);
+    this.wirePickerLabels(panel);
+    if (focusedId) $(focusedId)?.focus({ preventScroll: true });
+  }
+
+  private todayHtml() {
+    const profile = buildLearningProfile(this.state);
+    const copy = practiceCopy[this.state.settings.language];
+    const dueLines = openingSrsEntries(this.state.srs).filter(([, item]) => due(item)).length;
     const { language, theme } = this.state.settings;
     return `${redHeading(language, this.quietArtwork, theme, esc(copy.heading), esc(copy.free))}
       <div class="today-strip"><span class="overline">${esc(copy.eyebrow)}</span><i></i>
         <span class="current-mode"><span class="status-dot"></span>${esc(copy.privacy)}</span>${artSwitch(language, this.quietArtwork)}</div>
-      <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title"><span class="overline">${esc(session ? copy.welcomeBack : copy.recommended)}</span><h2 id="today-focus-title">${esc(title)}</h2><p class="today-reason">${esc(reason)}</p>${progress ? `<p class="helper">${esc(progress)}</p>` : ""}<div class="today-controls"><div class="field-row"><label for="today-goal">${esc(copy.goal)}</label>${emblem("compass")}<select id="today-goal" ${this.practiceBusy ? "disabled" : ""}>${goals}</select></div><div class="field-row"><label for="today-duration">${esc(copy.duration)}</label>${emblem("clock")}<select id="today-duration" ${this.practiceBusy || session ? "disabled" : ""}>${durations}</select></div></div><div class="button-row">${btn("today-start", esc(action), "primary", this.practiceBusy || (!next && !resumableBoard && !session))}${next && !resumableBoard && !(current?.status === "active" && next.destination === "course") ? btn("today-skip", esc(copy.skip), "", this.practiceBusy) : ""}${session ? btn("today-end", esc(copy.end), "", this.practiceBusy) : ""}</div><p class="helper">${esc(copy.guidance)}</p>${this.practiceNotice ? `<p id="practice-notice" class="practice-notice" role="status">${esc(this.practiceNotice)}</p>` : ""}</section>
+      <div class="today-layout"><section class="today-focus" aria-labelledby="today-focus-title">${this.todayFocusHtml()}</section>
       ${portals(language)}</div>
       <aside class="today-details" aria-labelledby="today-details-title">
         <div><h2 id="today-details-title">${esc(copy.glance)}</h2>
@@ -970,7 +1011,7 @@ export class App {
   private async updatePractice(operation: (state: SaveState) => SaveState, notice = "") {
     if (this.practiceBusy) return false;
     this.practiceBusy = true;
-    this.render();
+    this.refreshPracticeControls();
     let saved = false;
     try {
       await this.runStateTransition(operation);
@@ -981,7 +1022,7 @@ export class App {
       this.announce(this.practiceNotice);
     } finally {
       this.practiceBusy = false;
-      this.render();
+      this.refreshPracticeControls();
     }
     return saved;
   }
@@ -1001,12 +1042,11 @@ export class App {
       if (["adaptive", "tactics", "openings", "visualization", "calculation", "endgames", "study", "play"].includes(value)) {
         this.todayGoal = value as PracticeGoal;
         if (this.state.practiceSession?.status === "active") void this.updatePractice((state) => changePracticeGoal(state, this.todayGoal, Date.now()));
-        else this.render();
+        else this.refreshPracticeControls();
       }
     });
     this.onChange("today-duration", (value) => {
       this.todayDuration = value === "open" ? "open" : Number(value) as PracticeDuration;
-      this.render();
     });
     this.bind("today-start", () => {
       if (this.state.practiceSession?.status !== "active" && this.hasActivePractice()) { this.switchView("play"); return; }
@@ -1249,7 +1289,7 @@ export class App {
     const moveList = this.game.history
       .map((move, index) => `<button class="move-chip" data-replay="${index + 1}" aria-label="View position after move ${index + 1}">${index % 2 === 0 ? Math.floor(index / 2) + 1 + ". " : ""}${esc(move.san)}</button>`)
       .join("");
-    return `<div class="section-rule"></div><h3>Coach’s observation</h3><p class="coach-box">${esc(this.coachMessage || "After your move, local Stockfish compares your move with its preferred continuation from the same position, under identical search limits. Evaluations are estimates, not explanations of human intent.")}</p>${this.analyzing ? `<p class="coach-box"><span id="analysis-progress">${esc(this.analysisProgress)}</span></p><div class="button-row">${btn("analyze-cancel", "Stop analysis")}</div>` : ""}${this.decisionHtml()}${result && this.reviews.length < this.game.history.filter((move) => move.before.split(" ")[1] === this.player).length && !this.analyzing ? `<div class="button-row">${btn("analyze-game", this.reviews.length ? "Resume analysis" : "Analyze this game")}</div><p class="helper">Runs the same comparison the live coach uses, for every move you played. Completed moves are kept; nothing leaves this device.</p>` : ""}${this.state.settings.guidance && this.coachLesson ? `<p class="coach-preferred" lang="${esc(languageTags[this.state.settings.language])}"><b>Preferred move, in plain language:</b> ${esc(this.coachLesson)}</p>` : ""}${this.latestMoveLesson()}<div class="section-rule"></div><h3>Move record</h3><div class="move-history">${moveList || '<span class="muted">The first move is yours.</span>'}</div>${result ? `<p class="result-line">Game ended: ${result}</p>` : ""}${this.reviewHtml()}${this.matchMemoryHtml()}`;
+    return `<div class="section-rule"></div><h3>Coach’s observation</h3><p class="coach-box">${esc(this.coachMessage || (this.coach || this.gameResult ? "After your move, local Stockfish compares your move with its preferred continuation from the same position, under identical search limits. Evaluations are estimates, not explanations of human intent." : "Live coach is off to save power. You can still analyze the game after you finish."))}</p>${this.analyzing ? `<p class="coach-box"><span id="analysis-progress">${esc(this.analysisProgress)}</span></p><div class="button-row">${btn("analyze-cancel", "Stop analysis")}</div>` : ""}${this.decisionHtml()}${result && this.reviews.length < this.game.history.filter((move) => move.before.split(" ")[1] === this.player).length && !this.analyzing ? `<div class="button-row">${btn("analyze-game", this.reviews.length ? "Resume analysis" : "Analyze this game")}</div><p class="helper">Runs the same comparison the live coach uses, for every move you played. Completed moves are kept; nothing leaves this device.</p>` : ""}${this.state.settings.guidance && this.coachLesson ? `<p class="coach-preferred" lang="${esc(languageTags[this.state.settings.language])}"><b>Preferred move, in plain language:</b> ${esc(this.coachLesson)}</p>` : ""}${this.latestMoveLesson()}<div class="section-rule"></div><h3>Move record</h3><div class="move-history">${moveList || '<span class="muted">The first move is yours.</span>'}</div>${result ? `<p class="result-line">Game ended: ${result}</p>` : ""}${this.reviewHtml()}${this.matchMemoryHtml()}`;
   }
 
   /** Background coaching must never replace the board or pending move controls. */
@@ -1261,20 +1301,26 @@ export class App {
     this.localizer.apply(region);
   }
 
+  /** A ply changes the position, clocks and notes. Keep navigation, music,
+   * settings, typed input and focus in place through the opponent's reply. */
+  private refreshPlayPosition() {
+    if (this.view !== "play" || this.decisionView) return this.render();
+    if (this.game.history.length) this.root.querySelector(".beginner-guide")?.remove();
+    const note = this.root.querySelector(".board-note");
+    if (note) note.textContent = this.status + (this.thinking ? " · Thinking…" : "");
+    this.updateClock();
+    this.boardRender(this.game, !this.thinking && !this.gameResult && this.game.turn === this.player, {
+      onMove: (uci: string) => this.makePlayMove(uci),
+      arrow: null,
+    });
+    this.localizer.apply(this.root.querySelector(".board-column")!);
+    this.displayedPly = this.game.history.length;
+    this.updatePlayFeedback();
+  }
+
   // Play against the local Stockfish worker.
   private playHtml() {
-    const result = this.gameResult || this.game.result();
-    const last = this.game.history.at(-1);
-    const moveList = this.game.history
-      .map(
-        (m, i) =>
-          `<button class="move-chip" data-replay="${i + 1}" aria-label="View position after move ${i + 1}">${i % 2 === 0 ? Math.floor(i / 2) + 1 + ". " : ""}${esc(m.san)}</button>`,
-      )
-      .join("");
-    const clock =
-      this.selectedTime === "zen"
-        ? "ZEN / NO CLOCK"
-        : `WHITE ${this.formatClock(this.clocks[0])} · BLACK ${this.formatClock(this.clocks[1])}`;
+    const clock = this.clockLabel();
     const board = this.boardShell(
       `<span>${this.player === "w" ? "YOU · WHITE" : "YOU · BLACK"}</span><span>${clock}</span>`,
       `<div class="board-note">${esc(this.status)} ${this.thinking ? "· Thinking…" : ""}</div>`,
@@ -1310,6 +1356,14 @@ export class App {
   private formatClock(s: number) {
     return `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
   }
+  private clockLabel() {
+    return this.selectedTime === "zen" ? "ZEN / NO CLOCK"
+      : `WHITE ${this.formatClock(this.clocks[0])} · BLACK ${this.formatClock(this.clocks[1])}`;
+  }
+  private updateClock() {
+    const node = this.root.querySelector(".board-topline span:last-child");
+    if (node && this.selectedTime !== "zen") node.textContent = this.clockLabel();
+  }
   private async startNewGame(focusBoard = false) {
     this.revision++;
     this.engine.cancel();
@@ -1331,7 +1385,7 @@ export class App {
     const tc = parseTime(this.selectedTime);
     this.clocks = tc?.remaining || [0, 0];
     this.increment = tc?.inc || 0;
-    if (tc) this.startClock();
+    this.startClock();
     this.render();
     // New game returns to play. Side and clock changes keep their own focus.
     if (focusBoard) $("board-mount")?.querySelector<HTMLElement>('.square[tabindex="0"]')?.focus();
@@ -1344,15 +1398,14 @@ export class App {
   }
   private startClock() {
     this.stopClock();
-    if (this.selectedTime === "zen" || this.gameResult) return;
+    if (document.hidden || this.selectedTime === "zen" || this.gameResult ||
+        (!this.game.history.length && this.player === "w")) return;
     this.clockHandle = setInterval(() => {
       if (document.hidden || (!this.game.history.length && this.player === "w"))
         return;
       const i = this.game.turn === "w" ? 0 : 1;
       this.clocks[i] = Math.max(0, this.clocks[i] - 1);
-      const node = document.querySelector(".board-topline span:last-child");
-      if (node)
-        node.textContent = `WHITE ${this.formatClock(this.clocks[0])} · BLACK ${this.formatClock(this.clocks[1])}`;
+      this.updateClock();
       if (this.clocks[i] <= 0) {
         this.gameResult = i === 0 ? "0-1" : "1-0";
         this.finishGame("Flag fall");
@@ -1526,7 +1579,7 @@ export class App {
   }
   /** Post-game review for games played with the live coach off: analyze after play, retrieve before reveal. */
   private async analyzeFinishedGame() {
-    if (this.analyzing || !this.gameResult && !this.game.result()) return;
+    if (document.hidden || this.analyzing || !this.gameResult && !this.game.result()) return;
     if (!this.gameSaved) this.finishGame("Game over");
     this.rememberedReview = false;
     const rev = ++this.revision;
@@ -1569,7 +1622,7 @@ export class App {
     }
   }
   private async makePlayMove(uciOrSan: string) {
-    if (this.thinking || this.gameResult || this.game.result()) {
+    if (document.hidden || this.thinking || this.gameResult || this.game.result()) {
       this.announce("Game is not accepting moves");
       return;
     }
@@ -1581,8 +1634,9 @@ export class App {
       side = this.player;
     let rec;
     try {
-      // Invalid input is not a new decision: preserve useful background work.
-      new Chess(before).move(uciOrSan);
+      // chess.js rejects invalid input without advancing the position.
+      // Only cancel analysis after a move has actually been accepted.
+      rec = this.game.move(uciOrSan);
     } catch (e) {
       this.announce((e as Error).message);
       return;
@@ -1593,7 +1647,8 @@ export class App {
       this.analyzing = false;
       this.analysisProgress = "";
     }
-    rec = this.game.move(uciOrSan);
+    const moveInput = $("move-input") as HTMLInputElement | null;
+    if (moveInput) moveInput.value = "";
     const afterFen = this.game.fen();
     const playedPly = this.game.history.length;
     const game = this.game;
@@ -1607,8 +1662,6 @@ export class App {
     this.status = `You played ${rec.san}`;
     if (this.selectedTime !== "zen")
       this.clocks[side === "w" ? 0 : 1] += this.increment;
-    this.render();
-    this.savePracticeRecovery();
     const result = this.game.result();
     if (result) {
       this.gameResult = result;
@@ -1616,13 +1669,14 @@ export class App {
       this.render();
       return;
     }
-    this.render();
+    if (!this.clockHandle && this.selectedTime !== "zen") this.startClock();
+    this.savePracticeRecovery();
     const reply = await this.engineMove();
     const originalMove = this.game.history[playedPly - 1];
     if (
       reply?.game === game &&
       reply.revision === this.revision &&
-      this.coach &&
+      this.coach && !document.hidden &&
       !this.gameResult &&
       this.game.turn === this.player &&
       this.game.history.length === playedPly + 1 &&
@@ -1676,6 +1730,7 @@ export class App {
 
   private async engineMove(): Promise<{ revision: number; game: Chess } | null> {
     if (
+      document.hidden ||
       this.thinking ||
       this.gameResult ||
       this.game.result() ||
@@ -1686,7 +1741,7 @@ export class App {
       fen = game.fen(),
       rev = ++this.revision;
     this.thinking = true;
-    this.render();
+    this.refreshPlayPosition();
     try {
       const move = await this.engine.getBestMove(fen, this.depth);
       if (rev !== this.revision || !move || this.game !== game || game.fen() !== fen) return null;
@@ -1703,14 +1758,14 @@ export class App {
         this.finishGame("Game over");
       }
       this.thinking = false;
-      this.render();
+      this.refreshPlayPosition();
       this.savePracticeRecovery();
       return !this.gameResult && rev === this.revision ? { revision: rev, game } : null;
     } catch (e) {
       if (rev === this.revision) {
         this.thinking = false;
         this.status = "Engine unavailable; retry by starting a new game";
-        this.render();
+        this.refreshPlayPosition();
       }
       return null;
     }
@@ -1855,7 +1910,15 @@ export class App {
     if (coach)
       coach.onchange = () => {
         this.coach = coach.checked;
-        this.render();
+        try { localStorage.setItem(LIVE_COACH_KEY, this.coach ? "on" : "off"); }
+        catch { /* The in-game switch still works without storage. */ }
+        if (!this.coach && this.analyzing && !this.gameResult) {
+          this.revision++;
+          this.engine.cancel();
+          this.analyzing = false;
+          this.analysisProgress = "";
+        }
+        this.updatePlayFeedback();
         this.savePracticeRecovery();
       };
     this.bind("new-game", () => this.startNewGame(true));
@@ -2154,6 +2217,7 @@ export class App {
   private autoplayOpening() {
     const line = this.currentOpening();
     if (
+      document.hidden ||
       this.view !== "openings" ||
       this.openingMode !== "drill" ||
       this.openingIndex >= line.moves.length
@@ -2341,7 +2405,7 @@ export class App {
   }
   private beginGymTick() {
     this.stopGymInterval();
-    if (!this.sprintStarted || this.sprintRemaining <= 0) return;
+    if (document.hidden || !this.sprintStarted || this.sprintRemaining <= 0) return;
     this.gymInterval = setInterval(() => {
       if (document.hidden) return;
       this.sprintRemaining--;
@@ -3077,7 +3141,7 @@ export class App {
       "Study what enduring games reveal about calculation, courage, and patience.",
       this.boardShell(`<span translate="no">${esc(master.white)}</span><span translate="no">${esc(master.black)}</span>`),
       this.panel(esc(master.title), selector + `<div class="master-detail">${detail}</div>`, "HONOR THOSE WHO CAME BEFORE"),
-      "Original instructional notes. Exact game moves are replayed and legality-checked at startup.",
+      "Original study notes. Every move is checked for legality before release.",
     );
   }
   private showMasterPosition(index: number, mode = this.masterMode) {
@@ -3341,6 +3405,8 @@ export class App {
       let recoveryCleared = true;
       try {
         localStorage.removeItem(PRACTICE_RECOVERY_KEY);
+        localStorage.removeItem(LIVE_COACH_KEY);
+        this.coach = liveCoachPreference();
       } catch {
         recoveryCleared = false;
       }

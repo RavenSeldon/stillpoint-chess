@@ -95,12 +95,22 @@ function validScore(value: unknown): value is Score {
     : score.kind === "mate" && integer(score.moves, -1000, 1000);
 }
 
-function convertPv(fen: string, pv: unknown) {
-  if (!Array.isArray(pv) || pv.length < 1 || pv.length > MAX_PV_PLIES || pv.some((move) => !boundedString(move, 5) || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))) throw Error("Invalid alternative PV");
-  const game = new Chess(fen);
-  const san: string[] = [];
-  for (const uci of pv) san.push(game.move(uci).san);
-  return { pvUci: [...pv], pvSan: san };
+/** Only deterministic chess work may be shared across local saves. */
+export const replayChess = Object.freeze({
+  history(pgn: string) {
+    return new Chess().loadPgn(pgn).history;
+  },
+  line(fen: string, moves: string[]) {
+    const game = new Chess(fen);
+    return moves.map((move) => game.move(move).san);
+  },
+});
+
+function convertPv(fen: string, pv: unknown, replay = replayChess) {
+  if (!Array.isArray(pv) || pv.length < 1 || pv.length > MAX_PV_PLIES) throw Error("Invalid alternative PV");
+  const moves = [...pv];
+  if (moves.some((move) => !boundedString(move, 5) || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))) throw Error("Invalid alternative PV");
+  return { pvUci: moves, pvSan: [...replay.line(fen, moves)] };
 }
 
 /** Convert only achieved, sufficiently deep engine lines into legal, bounded study lines. */
@@ -177,16 +187,16 @@ export function buildMatchMemory(
   };
 }
 
-function validateAlternative(raw: unknown, fen: string, ranks: Set<number>): AlternativeLine {
+function validateAlternative(raw: unknown, fen: string, ranks: Set<number>, replay: typeof replayChess): AlternativeLine {
   const line = raw as AlternativeLine;
   if (!line || !integer(line.rank, 1, 3) || ranks.has(line.rank) || !boundedString(line.uci, 5) || !boundedString(line.san, 30) || !validScore(line.score) || !finiteNumber(line.scoreCp, -10000, 10000) || !integer(line.depth, MIN_COMPARABLE_DEPTH, 99) || !integer(line.nodes, 1) || !Array.isArray(line.pvSan) || line.pvSan.length > MAX_PV_PLIES) throw Error("Invalid match-memory alternative");
   ranks.add(line.rank);
-  const converted = convertPv(fen, line.pvUci);
+  const converted = convertPv(fen, line.pvUci, replay);
   if (line.uci !== converted.pvUci[0] || line.san !== converted.pvSan[0] || line.pvSan.length !== converted.pvSan.length || line.pvSan.some((san, index) => san !== converted.pvSan[index]) || line.scoreCp !== displayCp(line.score)) throw Error("Inconsistent match-memory alternative");
   return { ...line, score: { ...line.score } as Score, ...converted };
 }
 
-function validateReview(raw: unknown, played: { before: string; uci: string; san: string }, ply: number): ReviewEntry {
+function validateReview(raw: unknown, played: { before: string; uci: string; san: string }, ply: number, replay: typeof replayChess): ReviewEntry {
   const review = raw as ReviewEntry;
   if (!review || review.ply !== ply || review.fenBefore !== played.before || review.playedUci !== played.uci || review.played !== played.san || !finiteNumber(review.loss, 0, 100) || !grades.includes(review.grade) || !finiteNumber(review.whiteCp, -10000, 10000) || (review.unverified !== undefined && typeof review.unverified !== "boolean")) throw Error("Invalid match-memory review");
   for (const field of ["bestDepth", "playedDepth", "alternativeDepth"] as const) {
@@ -194,17 +204,17 @@ function validateReview(raw: unknown, played: { before: string; uci: string; san
   }
   if ((review.best === null) !== (review.bestUci === null) || (review.best !== null && !boundedString(review.best, 30)) || (review.bestUci !== null && !boundedString(review.bestUci, 5))) throw Error("Invalid preferred move");
   if (review.bestUci) {
-    const preferred = new Chess(review.fenBefore).move(review.bestUci);
-    if (preferred.san !== review.best) throw Error("Inconsistent preferred move");
+    const [preferred] = replay.line(review.fenBefore, [review.bestUci]);
+    if (preferred !== review.best) throw Error("Inconsistent preferred move");
   }
   if (review.alternatives !== undefined && (!Array.isArray(review.alternatives) || review.alternatives.length > 3)) throw Error("Invalid alternatives");
   const ranks = new Set<number>();
-  const alternatives = review.alternatives?.map((line) => validateAlternative(line, review.fenBefore, ranks));
+  const alternatives = review.alternatives?.map((line) => validateAlternative(line, review.fenBefore, ranks, replay));
   return { ...review, alternatives };
 }
 
 /** Strict validation for imported or locally persisted self-contained match memories. */
-export function validateMatchMemories(value: unknown): MatchMemory[] {
+export function validateMatchMemories(value: unknown, replay = replayChess): MatchMemory[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > MAX_MATCH_MEMORIES) throw Error("Invalid match memories");
   const ids = new Set<string>();
@@ -212,19 +222,16 @@ export function validateMatchMemories(value: unknown): MatchMemory[] {
     const memory = raw as MatchMemory;
     if (!memory || !boundedString(memory.id, 160) || ids.has(memory.id) || !finiteNumber(memory.date) || !finiteNumber(memory.updatedAt) || !boundedString(memory.pgn, 200000) || !results.includes(memory.result) || !["w", "b"].includes(memory.playerSide) || (memory.mode !== undefined && !["play", "endgame"].includes(memory.mode)) || (memory.strength !== undefined && !integer(memory.strength, 1, 6)) || !boundedString(memory.engine, 120) || !Array.isArray(memory.reviews) || memory.reviews.length > 1000 || typeof memory.complete !== "boolean" || !integer(memory.totalPlayerMoves, 0, 1000)) throw Error("Invalid match memory");
     ids.add(memory.id);
-    const parsed = new Chess().loadPgn(memory.pgn);
-    const playerMoves = parsed.history
-      .map((move, ply) => ({ move, ply: ply + 1 }))
-      .filter(({ move }) => move.before.split(" ")[1] === memory.playerSide);
-    if (memory.totalPlayerMoves !== playerMoves.length || memory.reviews.length > playerMoves.length || memory.complete !== (memory.reviews.length === playerMoves.length)) throw Error("Invalid match-memory coverage");
-    const plies = new Set<number>();
+    const history = replay.history(memory.pgn);
+    const playerMoves = history.filter((move) => move.before.split(" ")[1] === memory.playerSide).length;
+    if (memory.totalPlayerMoves !== playerMoves || memory.reviews.length > playerMoves || memory.complete !== (memory.reviews.length === playerMoves)) throw Error("Invalid match-memory coverage");
     let previous = 0;
     const reviews = memory.reviews.map((review) => {
-      const playerIndex = playerMoves.findIndex(({ ply }) => ply === review?.ply);
-      if (playerIndex < 0 || plies.has(review.ply) || review.ply <= previous) throw Error("Invalid match-memory move order");
+      if (!integer(review?.ply, previous + 1, history.length)) throw Error("Invalid match-memory move order");
+      const move = history[review.ply - 1];
+      if (move.before.split(" ")[1] !== memory.playerSide) throw Error("Invalid match-memory move order");
       previous = review.ply;
-      plies.add(review.ply);
-      return validateReview(review, playerMoves[playerIndex].move, review.ply);
+      return validateReview(review, move, review.ply, replay);
     });
     return { ...memory, reviews };
   });

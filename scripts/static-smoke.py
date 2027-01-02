@@ -53,6 +53,11 @@ with TemporaryDirectory() as temp:
         sw = fetch("sw.js").decode()
         items = json.loads(re.search(r"const ASSETS=(\[.*?\]);", sw).group(1))
         assert not any(path.startswith("./arena/") for path in items)
+        assert all(path in items for path in scripts), "Offline entry script missing"
+        vite = json.loads((target / ".vite" / "manifest.json").read_text())
+        bundles = {"./" + file for chunk in vite.values()
+                   for file in [chunk["file"], *chunk.get("css", []), *chunk.get("assets", [])]}
+        assert {path for path in items if path.startswith("./assets/")} == bundles, "Stale or missing offline bundle"
         for path in items:
             fetch(path)
         scenes = {"./art/" + name + ".webp" for name in ("eclipse", "rook", "grove", "queen")}

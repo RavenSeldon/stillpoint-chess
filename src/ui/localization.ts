@@ -151,7 +151,7 @@ export class SiteLocalizer {
   constructor(private language: () => LessonLanguage) {}
 
   start() {
-    if (this.observer) return;
+    if (this.observer || this.language() === "en") return;
     this.observer = new MutationObserver((records) => {
       if (this.language() === "en") return;
       for (const record of records) this.dirty.add(record.target);
@@ -165,12 +165,14 @@ export class SiteLocalizer {
 
   apply(root: Node = document.body) {
     if (this.language() === "en") {
-      translateDocument(this.language());
+      this.stop();
+      if (document.documentElement.lang !== languageTags.en || root === document.body) translateDocument("en");
       return;
     }
+    this.start();
     this.observer?.disconnect();
     translateTree(root, this.language());
-    translateDocument(this.language());
+    if (root === document.body) translateDocument(this.language());
     this.observer?.takeRecords();
     this.observer?.observe(document.body, { childList: true, characterData: true, subtree: true });
   }
@@ -186,7 +188,6 @@ export class SiteLocalizer {
       if (roots.some((other) => other !== root && (other instanceof Element || other instanceof Text) && (other as Element | Text).contains(root))) continue;
       translateTree(root, this.language());
     }
-    translateDocument(this.language());
     this.observer?.takeRecords();
     this.observer?.observe(document.body, { childList: true, characterData: true, subtree: true });
   }

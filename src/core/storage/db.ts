@@ -1,4 +1,4 @@
-import { Chess } from "../chess/Chess.js";
+import type { MoveRecord } from "../chess/Chess.js";
 import type { SRS } from "../srs/scheduler.js";
 import { isValidSrsKey } from "../srs/keys.js";
 import { lessonLanguages, type LessonLanguage } from "../learning/languages.js";
@@ -19,7 +19,7 @@ import {
 } from "../learning/attempts.js";
 import { positionIdentity, type ExposureSource, type PositionExposure } from "../learning/exposure.js";
 import { tacticPatterns, type TacticPattern } from "../learning/patterns.js";
-import { MAX_MATCH_MEMORIES, validateMatchMemories, type MatchMemory } from "../coach/review.js";
+import { MAX_MATCH_MEMORIES, replayChess, validateMatchMemories, type MatchMemory } from "../coach/review.js";
 
 export const themeIds = ["redlight", "indigo", "paper", "forest", "ember", "cosmos"] as const;
 export type Theme = typeof themeIds[number];
@@ -372,6 +372,35 @@ function validatePracticeSession(value: unknown): PracticeSession | undefined {
 }
 
 export function validateSave(data: unknown): SaveState {
+  return checkSave(data).state;
+}
+
+// Each pass builds a fresh index of chess facts in this snapshot only. No IDs,
+// mutable input records or scores are trusted. Backups and reads start cold.
+type CheckedChess = {
+  games: Set<string>;
+  histories: Map<string, MoveRecord[]>;
+  lines: Map<string, string[]>;
+};
+
+function checkSave(data: unknown, previous?: CheckedChess) {
+  const checked: CheckedChess = { games: new Set(), histories: new Map(), lines: new Map() };
+  const replay: typeof replayChess = {
+    history(pgn) {
+      const moves = checked.histories.get(pgn) ?? previous?.histories.get(pgn) ?? replayChess.history(pgn);
+      checked.histories.set(pgn, moves);
+      checked.games.add(pgn);
+      return moves;
+    },
+    line(fen, moves) {
+      // Both inputs have already been checked as strings, so this exact tuple
+      // distinguishes move boundaries as well as positions without any hashing.
+      const key = JSON.stringify([fen, ...moves]);
+      const san = checked.lines.get(key) ?? previous?.lines.get(key) ?? replayChess.line(fen, moves);
+      checked.lines.set(key, san);
+      return san;
+    },
+  };
   if (!data || typeof data !== "object") throw Error("Backup must be a JSON object");
   const x = data as Record<string, unknown>;
   if (x.version !== 1) throw Error("Unsupported backup version");
@@ -380,13 +409,15 @@ export function validateSave(data: unknown): SaveState {
   p.seededStarter = x.seededStarter === true;
 
   if (!Array.isArray(x.games) || x.games.length > 2000) throw Error("Invalid games list");
+  // Reviewed games need their moves, ordinary games need just a legality check.
+  p.matchMemories = validateMatchMemories(x.matchMemories, replay);
   p.games = x.games.map((raw: unknown) => {
     const g = raw as SavedGame;
     if (!g || typeof g.id !== "string" || typeof g.pgn !== "string" || typeof g.date !== "number" || !["w", "b"].includes(g.playerSide) || typeof g.result !== "string" || (g.mode !== undefined && !["play", "endgame"].includes(g.mode)) || (g.strength !== undefined && (!Number.isInteger(g.strength) || g.strength < 1 || g.strength > 6))) throw Error("Invalid game");
-    new Chess().loadPgn(g.pgn);
+    if (!checked.games.has(g.pgn) && !previous?.games.has(g.pgn)) replayChess.history(g.pgn);
+    checked.games.add(g.pgn);
     return { ...g };
   });
-  p.matchMemories = validateMatchMemories(x.matchMemories);
 
   if (!Array.isArray(x.blunders) || x.blunders.length > 3000) throw Error("Invalid blunders");
   p.blunders = x.blunders.map((raw: unknown) => {
@@ -394,9 +425,8 @@ export function validateSave(data: unknown): SaveState {
     if (!b || typeof b.id !== "string" || typeof b.fen !== "string" || typeof b.best !== "string" || typeof b.bad !== "string" || !Number.isInteger(b.solved) || b.solved < 0 || typeof b.starter !== "boolean" || typeof b.title !== "string" || (b.lesson !== undefined && (typeof b.lesson !== "string" || b.lesson.length > 1200)) || !optionalNumber(b.intervalDays, 0, 365) || !optionalNumber(b.nextDueTimestamp) || (b.pattern !== undefined && !(tacticPatterns as readonly string[]).includes(b.pattern)) || !optionalNumber(b.deferredUntil) || !optionalNumber(b.lastReviewedAt) || !optionalNumber(b.moveNumber, 1, 1000) || (b.archived !== undefined && typeof b.archived !== "boolean") || (b.relearning !== undefined && typeof b.relearning !== "boolean") || (b.needsTransfer !== undefined && typeof b.needsTransfer !== "boolean") || (b.phase !== undefined && !["opening", "middlegame", "endgame"].includes(b.phase))) throw Error("Invalid blunder");
     if (b.occurrences !== undefined && (!Array.isArray(b.occurrences) || b.occurrences.length > 1000 || b.occurrences.some((item) => !item || !optionalNumber(item.timestamp) || typeof item.bad !== "string" || (item.gameId !== undefined && (typeof item.gameId !== "string" || item.gameId.length > 160)) || !optionalNumber(item.moveNumber, 1, 1000) || !optionalNumber(item.ply, 1, 2000)))) throw Error("Invalid blunder occurrences");
     if (b.evaluation !== undefined && (!optionalNumber(b.evaluation.depth, 0, 99) || !optionalNumber(b.evaluation.alternativeDepth, 0, 99) || typeof b.evaluation.complete !== "boolean")) throw Error("Invalid blunder evaluation");
-    const test = new Chess(b.fen);
-    test.move(b.best);
-    new Chess(b.fen).move(b.bad);
+    replay.line(b.fen, [b.best]);
+    replay.line(b.fen, [b.bad]);
     return { ...b };
   });
 
@@ -442,7 +472,7 @@ export function validateSave(data: unknown): SaveState {
     largeText: settings.largeText === true,
     reduceMotion: settings.reduceMotion === true,
   };
-  return p;
+  return { state: p, checked };
 }
 
 function stableJson(value: unknown): string {
@@ -718,38 +748,48 @@ export function mergeSaveStates(current: SaveState, imported: SaveState): SaveSt
 
 export class LocalDatabase {
   private db: IDBDatabase | null = null;
+  private checked?: CheckedChess;
   async open(): Promise<void> {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open("zen-chess-lab", 1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
       };
-      req.onsuccess = () => { this.db = req.result; resolve(); };
+      req.onsuccess = () => { this.db = req.result; this.checked = undefined; resolve(); };
       req.onerror = () => reject(req.error);
     });
   }
   async read(): Promise<SaveState> {
-    if (!this.db) throw Error("Database not opened");
+    const db = this.db;
+    if (!db) throw Error("Database not opened");
     return new Promise((resolve, reject) => {
-      const tx = this.db!.transaction("state", "readonly");
+      const tx = db.transaction("state", "readonly");
       const req = tx.objectStore("state").get("current");
       req.onsuccess = () => {
-        try { resolve(req.result ? validateSave(req.result) : freshState()); } catch (error) { reject(error); }
+        try {
+          const result = req.result ? checkSave(req.result) : undefined;
+          if (this.db === db) this.checked = result?.checked;
+          resolve(result?.state ?? freshState());
+        } catch (error) { reject(error); }
       };
       req.onerror = () => reject(req.error);
     });
   }
   async write(state: SaveState): Promise<void> {
-    const valid = validateSave(state);
-    if (!this.db) throw Error("Database not opened");
+    const db = this.db;
+    if (!db) throw Error("Database not opened");
+    const { state: valid, checked } = checkSave(state, this.checked);
     return new Promise((resolve, reject) => {
-      const tx = this.db!.transaction("state", "readwrite");
+      const tx = db.transaction("state", "readwrite");
       tx.objectStore("state").put(valid, "current");
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => {
+        if (this.db === db) this.checked = checked;
+        resolve();
+      };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
   }
   async reset() { await this.write(freshState()); }
-  async close() { this.db?.close(); this.db = null; }
+  async close() { this.db?.close(); this.db = null; this.checked = undefined; }
 }

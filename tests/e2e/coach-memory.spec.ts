@@ -68,6 +68,20 @@ async function boardLabels(page: Page) {
   return page.locator(".square").evaluateAll((squares) => squares.map((square) => square.getAttribute("aria-label")));
 }
 
+test("disabling live coaching stops an active search and preserves selection", async ({ page }) => {
+  await beginDelayedCoaching(page);
+  await page.locator("[data-square=g1]").click();
+  await page.locator("#coach-toggle").uncheck();
+  await expect(page.locator("#analysis-progress")).toHaveCount(0);
+  await expect(page.locator("[data-square=g1]")).toHaveAttribute("aria-pressed", "true");
+  await releaseDelayedSearch(page);
+  await expect(page.locator(".review-card")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { searchControl: SearchControl }).searchControl.searches)).toHaveLength(2);
+  await page.locator("[data-square=f3]").click();
+  await expect(page.locator(".move-chip")).toHaveCount(4);
+  await expect(page.locator("#analysis-progress")).toHaveCount(0);
+});
+
 test("real MultiPV alternatives switch and step legally without losing the game", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

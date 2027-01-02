@@ -208,13 +208,22 @@ export class Chess {
     return this.inner.isInsufficientMaterial();
   }
 
+  private repeated(times: number) {
+    // load, move and undo maintain one key per position, including the current one.
+    const current = this.positions.at(-1);
+    if (this.positions.length < times) return false;
+    for (let i = this.positions.length - 1; i >= 0; i--)
+      if (this.positions[i] === current && --times === 0) return true;
+    return false;
+  }
+
   result(): string | null {
     if (this.inner.isCheckmate()) return this.turn === "w" ? "0-1" : "1-0";
     if (
       this.inner.isStalemate() ||
       this.isInsufficientMaterial() ||
       this.halfmove >= 150 ||
-      this.positions.filter((key) => key === this.positionKey()).length >= 5
+      this.repeated(5)
     )
       return "1/2-1/2";
     return null;
@@ -223,7 +232,7 @@ export class Chess {
   canClaimDraw() {
     return (
       this.halfmove >= 100 ||
-      this.positions.filter((key) => key === this.positionKey()).length >= 3
+      this.repeated(3)
     );
   }
 
