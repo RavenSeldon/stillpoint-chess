@@ -19,6 +19,34 @@ async function searches(page: Page) {
   return page.evaluate(() => (window as unknown as { searches: string[] }).searches);
 }
 
+test("returning to a drill preview leaves the paused practice game alone", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("[data-portal=play]").tap();
+  const starts = await page.evaluate(() => {
+    let count = 0;
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        count++;
+      }
+    };
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click("[data-square=e2]");
+    click("[data-square=e4]");
+    click(".nav-link[data-view=endgames]");
+    for (const value of [true, false]) {
+      Object.defineProperty(document, "hidden", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    return count;
+  });
+  expect(starts).toBe(1);
+  await expect(page.locator("#start-endgame")).toBeVisible();
+  await page.locator(".nav-link[data-view=play]").evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator(".move-chip")).toHaveCount(2);
+  await expect(page.locator(".board-note")).toContainText("Engine played");
+});
+
 test("touch play keeps its shell and opponent, with analysis on demand", async ({ page }) => {
   await traceOpponent(page);
   await page.goto("/");

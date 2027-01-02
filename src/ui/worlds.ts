@@ -1,6 +1,7 @@
 import type { LessonLanguage } from "../core/learning/languages.js";
 import { themeIds, type Theme } from "../core/storage/db.js";
 import { boardKeys, type BlindTier } from "./board.js";
+import { pieceImage, type PieceSet } from "./pieces.js";
 
 export const worldNames: Record<Theme, string> = {
   redlight: "Red Light", indigo: "Neon Dao", paper: "Lavender Paper",
@@ -9,6 +10,7 @@ export const worldNames: Record<Theme, string> = {
 
 export const worldCopy = {
   en: {
+    pieces: "Chess pieces", classic: "Classic",
     themes: "Themes", title: "Choose a theme", close: "Close", keys: "Board controls",
     largeText: "Larger text", reduceMotion: "Reduce motion", quiet: "Quiet view",
     art: {
@@ -21,6 +23,7 @@ export const worldCopy = {
     },
   },
   fr: {
+    pieces: "Pièces", classic: "Classique",
     themes: "Thèmes", title: "Choisir un thème", close: "Fermer", keys: "Commandes de l’échiquier",
     largeText: "Agrandir le texte", reduceMotion: "Réduire les animations", quiet: "Vue sobre",
     art: {
@@ -33,6 +36,7 @@ export const worldCopy = {
     },
   },
   nl: {
+    pieces: "Schaakstukken", classic: "Klassiek",
     themes: "Thema’s", title: "Kies een thema", close: "Sluiten", keys: "Bordbediening",
     largeText: "Grotere tekst", reduceMotion: "Minder beweging", quiet: "Rustige weergave",
     art: {
@@ -45,6 +49,7 @@ export const worldCopy = {
     },
   },
   zh: {
+    pieces: "棋子样式", classic: "经典",
     themes: "主题", title: "选择主题", close: "关闭", keys: "棋盘操作",
     largeText: "放大文字", reduceMotion: "减少动态效果", quiet: "清静模式",
     art: {
@@ -58,7 +63,7 @@ export const worldCopy = {
   },
 } satisfies Record<LessonLanguage, { art: Record<Theme, string> } & Record<string, unknown>>;
 
-type Display = { theme: Theme; largeText: boolean; reduceMotion: boolean; quiet: boolean };
+type Display = { theme: Theme; largeText: boolean; reduceMotion: boolean; quiet: boolean; pieces: PieceSet };
 
 // The game can be re-rendered by the engine while this native dialog is open.
 // Keep the dialog outside the game tree and never rebuild a board to change its colours.
@@ -83,9 +88,29 @@ export function chooseWorld(language: LessonLanguage, display: Display, blind: B
         <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="1.8" d="m5 5 14 14M5 19 19 5"/></svg>
       </button></header>
     <div class="world-options">${cards}</div>
+    <fieldset class="piece-options"><legend>${copy.pieces}</legend></fieldset>
     <div class="world-comfort">${controls}</div>
     <details><summary>${copy.keys}</summary><p>${boardKeys(language, blind)}</p></details>`;
   dialog.querySelector<HTMLButtonElement>(".world-close")!.onclick = () => dialog.close();
+  const pieces = dialog.querySelector("fieldset")!;
+  for (const style of ["pixy", "classic"] as const) {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "pieces";
+    radio.value = style;
+    radio.checked = display.pieces === style;
+    radio.onchange = () => {
+      if (!radio.checked) return;
+      display.pieces = style;
+      change(display);
+    };
+    const sample = document.createElement("span");
+    sample.setAttribute("aria-hidden", "true");
+    sample.append(pieceImage("w", "n", style), pieceImage("b", "q", style));
+    label.append(radio, sample, style === "pixy" ? "Pixy" : copy.classic);
+    pieces.append(label);
+  }
   const choices = dialog.querySelectorAll<HTMLButtonElement>("[data-world]");
   function describePreviews() {
     choices.forEach(button => {

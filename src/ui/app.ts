@@ -55,6 +55,7 @@ import { redCopy, emblem, actionIcon, quietArt, setQuietArt, artSwitch, redHeadi
 import { chooseWorld, worldCopy, worldNames } from "./worlds.js";
 import { mountPixy } from "./pixy.js";
 import { BoardView, type BlindTier } from "./board.js";
+import { dressPieces, piecePreference, rememberPieces } from "./pieces.js";
 import { SiteLocalizer, rememberLanguage, translateText } from "./localization.js";
 import { CourseController } from "./course.js";
 import { courseCopy } from "./course-copy.js";
@@ -332,7 +333,7 @@ export class App {
         )
           this.startClock();
         if (
-          (this.view === "play" || this.view === "endgames") &&
+          (this.view === "play" || (this.view === "endgames" && this.playMode === "endgame")) &&
           this.game.turn !== this.player &&
           !this.gameResult
         )
@@ -695,8 +696,10 @@ export class App {
     }
   }
   private quietArtwork = quietArt();
+  private pieceSet = piecePreference();
   private applyTheme() {
     const settings = this.state.settings;
+    dressPieces(settings.theme, this.pieceSet);
     document.body.dataset.theme = settings.theme;
     document.body.dataset.art = this.quietArtwork ? "quiet" : "full";
     document.body.dataset.typography = settings.typography;
@@ -766,8 +769,14 @@ export class App {
     this.bind("themes", () => {
       const { theme, largeText, reduceMotion } = this.state.settings;
       const initialQuiet = this.quietArtwork;
-      chooseWorld(lang, { theme, largeText, reduceMotion, quiet: initialQuiet },
+      chooseWorld(lang, { theme, largeText, reduceMotion, quiet: initialQuiet, pieces: this.pieceSet },
         this.view === "play" ? this.boardBlind : "standard", display => {
+          if (this.pieceSet !== display.pieces) {
+            this.pieceSet = display.pieces;
+            rememberPieces(this.pieceSet);
+            dressPieces(display.theme, this.pieceSet);
+            return;
+          }
           this.state.settings.theme = display.theme;
           this.state.settings.largeText = display.largeText;
           this.state.settings.reduceMotion = display.reduceMotion;
@@ -2670,6 +2679,9 @@ export class App {
       { blind: "standard", onMove: (uci: string) => this.makePlayMove(uci) },
     );
     this.onChange("endgame-select", (v) => {
+      this.revision++;
+      this.engine.cancel();
+      this.thinking = false;
       this.endgameId = v;
       this.playMode = "play";
       this.render();
@@ -2693,6 +2705,7 @@ export class App {
       this.render();
     });
     this.bind("reset-endgame", () => {
+      this.revision++;
       this.game = new Chess(e.fen);
       this.gameResult = null;
       this.gameSaved = false;

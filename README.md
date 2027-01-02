@@ -43,7 +43,7 @@ The deployable static site is generated in `dist/`. Do not open it through `file
 - **[Six illustrated themes](docs/PIXY-WORLDS.md)** share 24 offline panoramas across Today, Pixy Studies, Opening Dojo and Master Games. New players start in Red Light. Choose **Today → Themes** to switch to Neon Dao, Lavender Paper, Forest Quiet, Ember Study or Cosmic Aletheia. In practice, the **道** button opens the same controls without clearing a selection. A running clock continues.
 - **Board controls** let you explore with the arrow keys, select with Enter or Space and cancel with Escape. Tab visits legal destinations on a standard board after selection. Dots, rings and corner marks distinguish moves, captures and the last move.
 - **Language and reading access:** English by default, with complete Simplified Chinese, French, and Dutch localization across navigation, settings, course content, dynamic feedback, dialogs, and accessibility labels; persistent larger-text and reduced-motion options; a keyboard skip link; decorative navigation icons hidden from assistive technology. Chess notation, player names, and the Stillpoint name remain unchanged.
-- **Modern visual system:** locally bundled scalable Cburnett SVG pieces, clear selection/capture states, last-move highlights, short moved-piece glides, gentle view/theme transitions, tactile controls, reduced-motion support, and responsive navigation that centers the active mobile tab.
+- **Chess pieces** come in two sets. Open **道 → Chess pieces** to choose the original Pixy designs or the Cburnett Classic set. Both work offline. The six worlds tint Pixy’s enamel and jewels while keeping the same silhouettes. A short slide follows each move. Castling moves both pieces together. **Reduce motion** makes each move instant.
 - **Real local engine:** Stockfish 19 Lite, single-threaded JS/WASM, running in a Web Worker. Six bounded difficulty tiers are descriptive presets, not calibrated Elo ratings. MultiPV analysis keeps up to three candidate lines separate, with their own achieved depth, nodes, typed scores, and legal PVs.
 - **Coach and review:** opponent replies are searched before optional coaching, and a new legal move cancels obsolete background analysis instead of waiting for it. Invalid SAN leaves useful coaching untouched; takeback, new game, and custom imports invalidate obsolete replies. Coaching updates replace only the feedback region, preserving partial input, board selection, drag state, and the board DOM. Pre-/post-move Stockfish comparison, mover-perspective normalization, typed mate scores, estimated win-probability loss, move classifications, an evaluation trace, and practice from important decisions remain available. The decision explorer offers candidate tabs, clickable SAN continuations, and previous/next board stepping before returning safely to the game. Its selection is keyed by review ply, so background coaching preserves an active historical continuation, board position, and return-to-game path. Comparable grading requires completed searches, achieved depth, nodes, and matching engine identity; shallow evidence is excluded from measured accuracy and blunder totals.
 - **Match memory:** up to 100 self-contained reviewed games persist locally with their PGN, side, result, engine provenance, reviewed-move coverage, and alternative lines. Complete and partial reviews reopen without rerunning Stockfish; captured blunder occurrences retain game provenance.
@@ -58,6 +58,10 @@ The deployable static site is generated in `dist/`. Do not open it through `file
 - **PWA:** manifest, icons, standalone display, Chromium install prompt support, versioned service-worker cache, and locally bundled runtime assets. Data & Privacy shows secure-context, manifest-link, offline-readiness, and install-prompt diagnostics; browser-specific guidance distinguishes accepted prompts, confirmed installation, and shortcut-only outcomes.
 
 ## Offline and mobile installation
+
+On a phone or tablet with a coarse primary pointer, **Live coach** starts off. This saves the extra engine searches after each reply. Stockfish still plays at the level you choose. The move explanations and **Analyze this game** remain available. Turn on **Live coach** under **Your table** whenever you want live comparisons. This browser remembers your choice. Restoring a game keeps its existing setting.
+
+If you want fewer visual distractions, open **道** and choose **Quiet view** or **Reduce motion**. Both settings work independently of the piece set.
 
 Offline mode begins **after a successful first online load**, not before it. The service worker precaches the application shell, training data, engine worker, and matching WASM asset together.
 
@@ -84,6 +88,8 @@ The included workflow `.github/workflows/deploy.yml` installs pinned dependencie
 Vite uses `base: './'`, and runtime engine, manifest, icon, and service-worker references are relative. The static smoke test explicitly serves the build under `/sample-repository/` and checks every precached asset. The Actions run and GitHub Pages environment report deployment status and the public URL.
 
 ## Verification
+
+After building, use `node scripts/phone-check.mjs` for a local Chromium workload sample. To compare two built releases, pass their output directories as arguments, for example `node scripts/phone-check.mjs ../previous/dist dist`. The [mobile verification notes](docs/MOBILE-PLAY.md) explain the measurements and include a short on-device checklist.
 
 ```sh
 npm run test:unit    # production build plus chess, explanations, content, preferences, learning, recovery, evaluation, SRS, and backup tests

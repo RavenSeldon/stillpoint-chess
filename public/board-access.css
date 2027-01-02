@@ -27,6 +27,42 @@ body[data-theme=forest] { --board-dark:#698772; }
 body[data-theme=ember] { --board-dark:#b3745a; }
 .board-grid { --marker:#141621; }
 .board-grid .piece.disc { -webkit-text-stroke:1.5px var(--marker); }
+.board-grid .square.travelling { z-index:4; filter:none; }
+.board-grid .square.travelling-king { z-index:5; }
+/* Sculpted edges already supply the silhouette. Avoid one shadow filter
+   per piece on touch devices, including the optional Classic set. */
+@media (pointer:coarse) {
+  .board-grid .piece-image { filter:none; }
+}
+
+.piece-options {
+  margin:18px 0 0; padding:0; border:0; min-width:0;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+}
+.piece-options legend {
+  padding:0; margin-bottom:8px; color:var(--muted); font-size:.87em; font-weight:600;
+}
+.piece-options label {
+  display:flex; align-items:center; justify-content:center; min-height:52px; gap:9px;
+  background:var(--room); border:1px solid var(--line); border-radius:12px;
+  cursor:pointer; font-size:.95em; font-weight:600; color:var(--text);
+}
+.piece-options label:has(:checked) {
+  border-color:var(--mark); box-shadow:0 0 0 1px var(--mark);
+}
+.piece-options input { margin:0; accent-color:var(--accent); width:17px; height:17px; }
+.piece-options span { display:flex; background:var(--board-light); border-radius:7px; }
+.piece-options img { display:block; width:34px; height:34px; }
+.piece-options img + img { background:var(--board-dark); border-radius:0 7px 7px 0; }
+@media (max-width:460px) {
+  .piece-options label {
+    display:grid; grid-template-columns:auto auto; align-content:center;
+    justify-items:center; padding:7px 2px; gap:5px;
+  }
+  .piece-options img { width:28px; height:28px; }
+  .piece-options span { grid-column:1/-1; grid-row:1; }
+  .board-grid :is(.rank-label,.file-label) { padding-inline:1px; line-height:1.08; }
+}
 .board-grid :is(.rank-label,.file-label) { font-size:clamp(9px,.9vw,12px); }
 [data-text-size=large] .board-grid :is(.rank-label,.file-label) { font-size:clamp(10px,1.2vw,15px); }
 .board-grid .rank-label { left:1px; top:1px; }

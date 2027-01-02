@@ -1,7 +1,10 @@
 import { Chess, coord, idx, type Color } from "../core/chess/Chess.js";
 import type { LessonLanguage } from "../core/learning/languages.js";
+import { pieceImage } from "./pieces.js";
 
-let lastAnimatedPosition = "";
+// Play can replace its entire board mount when flipping. Keep each named board's
+// last position on its stable app shell. Independent embeds use their own root.
+const lastPositions = new WeakMap<HTMLElement, Map<string, string>>();
 
 export type BlindTier = "standard" | "ghost" | "discs" | "blindfold";
 const boardCopy = {
@@ -163,12 +166,8 @@ export class BoardView {
           disc.textContent = "●";
           button.append(disc);
         } else {
-          const image = document.createElement("img");
+          const image = pieceImage(piece.color, piece.type);
           image.className = `piece piece-image ${options.blind === "ghost" ? "ghost" : ""}`;
-          image.src = new URL(`pieces/${piece.color}${piece.type.toUpperCase()}.svg`, document.baseURI).href;
-          image.alt = "";
-          image.draggable = false;
-          image.decoding = "async";
           button.append(image);
         }
       }
@@ -227,7 +226,7 @@ export class BoardView {
     this.root.append(grid);
     if (selected && playable) select(buttons.find(button => button.dataset.square === selected)!);
     const setCursor = this.wireKeys(grid, buttons, focusedSquare, options);
-    this.animateMove(grid, game.fen(), blind ? undefined : options.lastMove);
+    this.animateMove(grid, game, orientation, options);
     if (this.pendingPromotion && options.interactive && options.onMove)
       this.renderPromotionChooser(grid, game, options);
 
@@ -362,18 +361,14 @@ export class BoardView {
       if (hadFocus && owner.activeElement === owner.body)
         this.focusSquare(pending.to);
     };
-    for (const piece of ["q", "r", "b", "n"]) {
+    for (const piece of ["q", "r", "b", "n"] as const) {
       const move = pending.moves.find((candidate) => candidate.uci.endsWith(piece));
       if (!move) continue;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "promotion-choice";
       button.setAttribute("aria-label", `Promote to ${names[piece]}`);
-      const image = document.createElement("img");
-      image.src = new URL(`pieces/${game.turn}${piece.toUpperCase()}.svg`, document.baseURI).href;
-      image.alt = "";
-      image.draggable = false;
-      button.append(image);
+      button.append(pieceImage(game.turn, piece));
       button.onclick = () => finish(move.uci);
       row.append(button);
     }
@@ -394,31 +389,63 @@ export class BoardView {
     overlay.querySelector<HTMLElement>(".promotion-choice")?.focus();
   }
 
-  private animateMove(grid: HTMLDivElement, fen: string, lastMove?: string) {
-    if (!lastMove || !/^[a-h][1-8][a-h][1-8]/.test(lastMove)) {
-      lastAnimatedPosition = "";
+  private animateMove(grid: HTMLDivElement, game: Chess, orientation: Color, options: BoardOptions) {
+    const owner = this.root.id ? this.root.closest<HTMLElement>("#app") ?? this.root : this.root;
+    const slot = this.root.id;
+    let positions = lastPositions.get(owner);
+    if (!positions) lastPositions.set(owner, positions = new Map());
+    const { lastMove } = options;
+    if (!lastMove || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(lastMove)) {
+      positions.delete(slot);
       return;
     }
-    const positionKey = `${fen}|${lastMove}`;
-    if (positionKey === lastAnimatedPosition) return;
-    lastAnimatedPosition = positionKey;
-    if (document.body.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const key = `${game.history.at(-1)?.after ?? game.fen()}|${lastMove}`;
+    if (positions.get(slot) === key) return;
+    positions.set(slot, key);
+    if (options.blind === "blindfold" || !grid.isConnected || document.hidden ||
+        document.body.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        typeof grid.animate !== "function") return;
 
+    const direction = orientation === "w" ? 1 : -1;
+    const path = (from: string, to: string) => {
+      const a = idx(from), b = idx(to);
+      return { to, dx: direction * (a % 8 - b % 8), dy: direction * (Math.floor(b / 8) - Math.floor(a / 8)) };
+    };
+    const destination = lastMove.slice(2, 4);
+    const move = path(lastMove.slice(0, 2), destination);
+    const paths = [move];
+    if (game.board[idx(destination)]?.type === "k" && /^e([18])[cg]\1$/.test(lastMove)) {
+      const short = destination[0] === "g", rank = destination[1];
+      paths.push(path((short ? "h" : "a") + rank, (short ? "f" : "d") + rank));
+    }
+
+    // Only one layout read, even for castling. The browser interpolates the
+    // transforms, while squares and keyboard targets stay at the new position.
+    const duration = Math.min(158, Math.round(76 + 26 * Math.sqrt(Math.hypot(move.dx, move.dy))));
+    const requested = performance.now();
     requestAnimationFrame(() => {
-      if (!grid.isConnected) return;
-      const from = grid.querySelector<HTMLElement>(`[data-square="${lastMove.slice(0, 2)}"]`);
-      const to = grid.querySelector<HTMLElement>(`[data-square="${lastMove.slice(2, 4)}"]`);
-      const piece = to?.querySelector<HTMLElement>(".piece");
-      if (!from || !to || !piece) return;
-      const fromRect = from.getBoundingClientRect();
-      const pieceRect = piece.getBoundingClientRect();
-      const x = fromRect.left + fromRect.width / 2 - (pieceRect.left + pieceRect.width / 2);
-      const y = fromRect.top + fromRect.height / 2 - (pieceRect.top + pieceRect.height / 2);
-      if (!x && !y) return;
-      piece.animate(
-        [{ transform: `translate(${x}px, ${y}px)` }, { transform: "translate(0, 0)" }],
-        { duration: 180, easing: "cubic-bezier(.2, .75, .25, 1)" },
-      );
+      if (!grid.isConnected || document.hidden || performance.now() - requested > duration) return;
+      const { width, height } = grid.getBoundingClientRect();
+      if (!width || !height) return;
+      for (const { to, dx, dy } of paths) {
+        const piece = grid.querySelector<HTMLElement>(`[data-square="${to}"] .piece`);
+        if (!piece?.animate || (!dx && !dy)) continue;
+        const square = piece.parentElement!;
+        // Keep the moving piece above hovered squares. When castling, the
+        // king lifts slightly into the board as the rook slips underneath.
+        const king = paths.length === 2 && to === destination;
+        const x = dx * width / 8, y = dy * height / 8;
+        const frames = [{ transform: `translate(${x}px, ${y}px)` }];
+        if (king) {
+          const lift = height / 30 * (to[1] === "1" ? -direction : direction);
+          frames.push({ transform: `translate(${x / 2}px, ${lift}px) scale(1.05)` });
+        }
+        frames.push({ transform: "translate(0, 0)" });
+        const slide = piece.animate(frames, { duration, easing: "cubic-bezier(.2, .55, .3, 1)" });
+        square.classList.add("travelling");
+        if (king) square.classList.add("travelling-king");
+        slide.onfinish = slide.oncancel = () => square.classList.remove("travelling", "travelling-king");
+      }
     });
   }
 }

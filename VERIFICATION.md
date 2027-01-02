@@ -1,3 +1,26 @@
+# Solo mobile and Pixy verification
+
+Compared with the First Light build at `e5620e2`. The [mobile checklist and measurement method](docs/MOBILE-PLAY.md) cover the scope and limitations. These numbers are medians from five fresh Chromium profiles per cell, with 4× CPU slowdown. The two builds used their respective touch defaults, including live coaching on the earlier version.
+
+| Browser measurement | Earlier, new player | Pixy, new player | Earlier, 12 saved games | Pixy, 12 saved games |
+|---|---:|---:|---:|---:|
+| Home view created, ms | 646.8 | 188.4 | 1,404.8 | 600.3 |
+| Piece selection handler, ms | 4.1 | 0.2 | 3.8 | 0.1 |
+| e4 handler, ms | 22.1 | 10.4 | 20.8 | 9.4 |
+| Main thread task time through reply and optional coaching, ms | 161.9 | 96.4 | 1,299.3 | 90.8 |
+| New grids for 15 selections | 15 | 0 | 15 | 0 |
+| App shell replacements for e4 and reply | 4 | 0 | 4 | 0 |
+| Stockfish search requests for that turn | 3 | 1 | 3 | 1 |
+
+The opponent kept its Club search limit. An explicit coach choice can add further searches. Saved games still cost time on the first read. A physical device is needed to assess heat, battery life, perceived motion and comfort.
+
+- 196 unit tests passed. Chromium, WebKit and Firefox each passed 114 browser cases. After the final endgame resume guard, all three phone cases passed on each browser, including the additional drill-preview regression.
+- An earlier Firefox run reported an interrupted hero download when skipping a lesson. The updated Today panel keeps the four scenes mounted. Six repeated Firefox runs and the subsequent full suites passed. An offline test also needed to handle a restored board on reload.
+- The final production build checked 39 exercises. Static and offline browser checks passed with 66 precached files (6,910,650 uncompressed bytes), down from 111 (7,828,928 bytes). All 24 panoramas and the Stockfish worker remain available. The solo preview returned 404 on the retired tournament route.
+- A disposable Chromium profile upgraded from `e5620e2`, with saved games, settings, repairs, active attempts and learning history intact. Both backup modes, export and offline reload passed.
+
+---
+
 # First Light 2 · Six Worlds verification
 
 This release keeps the solo trainer at [Stillpoint](https://ravenseldon.github.io/stillpoint-chess). The standalone art book is a separate [release download](https://github.com/RavenSeldon/stillpoint-chess/releases/tag/first-light-2-six-worlds). Arena stays out of the Pages package.
